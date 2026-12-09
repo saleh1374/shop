@@ -13,14 +13,14 @@ export default async function LoginPage({
 }) {
   const { next, error } = await searchParams;
   const nextPath = safeRedirectPath(next, "/account");
-  const user = await getCurrentUser();
+  const [user, googleEnabled] = await Promise.all([getCurrentUser(), isGoogleAuthConfigured()]);
   if (user) redirect(nextPath);
 
   return (
     <LoginForm
       nextPath={nextPath}
       initialError={error}
-      googleEnabled={isGoogleAuthConfigured()}
+      googleEnabled={googleEnabled}
     />
   );
 }

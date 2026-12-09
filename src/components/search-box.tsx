@@ -82,12 +82,12 @@ export default function SearchBox() {
             setOpen(true);
           }}
           placeholder="جستجو در محصولات، برندها..."
-          className="w-full h-10 pr-10 pl-8 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-indigo-400 text-sm transition"
+          className="w-full h-10 pr-10 pl-8 t-btn t-surface-alt border t-border t-ink placeholder:text-[var(--muted)] text-sm transition"
         />
         <button
           type="submit"
           aria-label="جستجو"
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600"
+          className="absolute right-3 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)]"
         >
           <SearchIcon className="w-4 h-4" />
         </button>
@@ -99,7 +99,7 @@ export default function SearchBox() {
               setQuery("");
               setResults(null);
             }}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)]"
           >
             <XIcon className="w-4 h-4" />
           </button>
@@ -107,21 +107,21 @@ export default function SearchBox() {
       </form>
 
       {open && query.trim().length >= 2 && results && (
-        <div className="absolute right-0 left-0 top-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-fade-in">
+        <div className="absolute right-0 left-0 top-full mt-2 t-card shadow-xl z-50 overflow-hidden animate-fade-in">
           {!hasResults ? (
-            <div className="p-4 text-center text-xs text-slate-500">محصولی با این عبارت یافت نشد</div>
+            <div className="p-4 text-center text-xs t-muted">محصولی با این عبارت یافت نشد</div>
           ) : (
-            <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+            <div className="divide-y max-h-96 overflow-y-auto" style={{ borderColor: "var(--border-color)" }}>
               {results.categories.length > 0 && (
-                <div className="p-3 bg-slate-50/70">
-                  <div className="text-[11px] font-bold text-slate-400 mb-1.5">دسته‌بندی‌ها</div>
+                <div className="p-3 t-surface-alt">
+                  <div className="text-[11px] font-bold t-muted mb-1.5">دسته‌بندی‌ها</div>
                   <div className="flex flex-wrap gap-1.5">
                     {results.categories.map((c) => (
                       <Link
                         key={c.id}
                         href={`/products?category=${c.slug}`}
                         onClick={() => setOpen(false)}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-600"
+                        className="px-2.5 py-1 t-btn t-surface border t-border text-xs font-bold t-ink hover:border-[var(--brand)]"
                       >
                         {c.name}
                       </Link>
@@ -136,17 +136,17 @@ export default function SearchBox() {
                     key={p.id}
                     href={`/products/${p.slug}`}
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-3 p-3 hover:bg-slate-50 transition"
+                    className="flex items-center gap-3 p-3 hover:bg-[var(--surface-alt)] transition"
                   >
-                    <div className="relative w-11 h-11 rounded-lg bg-slate-100 overflow-hidden shrink-0">
+                    <div className="relative w-11 h-11 rounded-lg t-surface-alt overflow-hidden shrink-0">
                       {p.images[0] && (
                         <Image src={p.images[0].url} alt={p.name} fill className="object-cover" sizes="44px" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-slate-900 truncate">{p.name}</div>
-                      <div className="text-xs font-black text-indigo-600 mt-0.5">
-                        {p.stock > 0 ? toToman(price) : <span className="text-slate-400">ناموجود</span>}
+                      <div className="text-xs font-bold t-ink truncate">{p.name}</div>
+                      <div className="text-xs font-black t-brand-text mt-0.5">
+                        {p.stock > 0 ? toToman(price) : <span className="t-muted">ناموجود</span>}
                       </div>
                     </div>
                   </Link>
@@ -155,7 +155,7 @@ export default function SearchBox() {
               <button
                 type="button"
                 onClick={handleSubmit}
-                className="w-full py-2.5 text-center text-xs font-bold text-indigo-600 hover:bg-indigo-50 transition"
+                className="w-full py-2.5 text-center text-xs font-bold t-brand-text hover:bg-[var(--surface-alt)] transition"
               >
                 مشاهده همه نتایج برای «{query.trim()}» ←
               </button>

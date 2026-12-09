@@ -21,7 +21,7 @@ export default async function CheckoutPage() {
   const initialDiscount = coupon?.ok ? coupon.amount : 0;
   const initialDescription = coupon?.ok ? coupon.description : "";
   const ship = await shippingFee(subtotal);
-  const codEnabled = setting(s, "cod_enabled", "true") !== "false";
+  const codEnabled = setting(s, "cod_enabled", "false") === "true";
 
   const addresses = await db.address.findMany({
     where: { userId: user.id },

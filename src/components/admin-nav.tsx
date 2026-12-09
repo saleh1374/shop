@@ -21,6 +21,7 @@ import {
   MenuIcon,
   XIcon,
   CartIcon,
+  SlidersIcon,
 } from "@/components/icons";
 import { toFa } from "@/lib/format";
 
@@ -57,6 +58,7 @@ const GROUPS = [
     items: [
       { href: "/admin/users", label: "کاربران", icon: UsersIcon, badge: null },
       { href: "/admin/discounts", label: "کدهای تخفیف", icon: TagIcon, badge: null },
+      { href: "/admin/appearance", label: "ظاهر و پوسته سایت", icon: SlidersIcon, badge: null },
       { href: "/admin/banners", label: "بنرهای صفحه اصلی", icon: PhotoIcon, badge: null },
       { href: "/admin/notifications", label: "اعلان و ارسال همگانی", icon: BellIcon, badge: "unreadNotifications" as const },
     ],

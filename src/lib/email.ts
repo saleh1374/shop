@@ -40,8 +40,10 @@ export async function sendEmail(to: string, subject: string, html: string) {
     return false;
   }
   const s = await getSettings();
-  const from = setting(s, "store_email", setting(s, "smtp_user", "noreply@shop.ir"));
-  await transporter.sendMail({ from, to, subject, html });
+  const storeName = setting(s, "store_name", "فروشگاه");
+  const fromEmail = setting(s, "store_email", setting(s, "smtp_user", "noreply@shop.ir"));
+  const from = `"${storeName.replace(/"/g, "")}" <${fromEmail}>`;
+  await transporter.sendMail({ from, to, subject: `${subject} | ${storeName}`, html });
   return true;
 }
 

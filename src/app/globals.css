@@ -6,8 +6,24 @@
 @import "@fontsource/vazirmatn/900.css";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fafaf9;
+  --foreground: #18181b;
+  --surface: #ffffff;
+  --surface-alt: #f4f4f2;
+  --ink: #18181b;
+  --muted: #71717a;
+  --border-color: #e5e5e2;
+  --brand: #18181b;
+  --brand-hover: #27272a;
+  --brand-fg: #ffffff;
+  --accent-soft: #f4f4f5;
+  --accent-text: #18181b;
+  --footer-bg: #141416;
+  --footer-ink: #d4d4d8;
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-badge: 8px;
+  --radius-img: 0px;
 }
 
 html {
@@ -19,9 +35,88 @@ body {
   color: var(--foreground);
 }
 
+/* Theme utility classes for editorial storefront */
+.t-surface {
+  background-color: var(--surface);
+}
+.t-surface-alt {
+  background-color: var(--surface-alt);
+}
+.t-border {
+  border-color: var(--border-color);
+}
+.t-ink {
+  color: var(--ink);
+}
+.t-muted {
+  color: var(--muted);
+}
+.t-brand-bg {
+  background-color: var(--brand);
+  color: var(--brand-fg);
+}
+.t-brand-bg:hover {
+  background-color: var(--brand-hover);
+}
+.t-brand-text {
+  color: var(--accent-text);
+}
+.t-accent-soft {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.t-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+}
+.t-product-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+}
+[data-card-style="elevated"] .t-product-card {
+  border-color: transparent;
+  box-shadow: 0 8px 26px -12px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+[data-card-style="minimal"] .t-product-card {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.t-img-frame {
+  border-radius: var(--radius-img);
+}
+.t-btn {
+  border-radius: var(--radius-btn);
+}
+.t-badge {
+  border-radius: var(--radius-badge);
+}
+
+/* Keep legacy light utility surfaces harmonious under dark storefront skin (midnight), while keeping Admin untouched */
+[data-dark="true"] main:not([data-admin-shell] *) .bg-white {
+  background-color: var(--surface);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .bg-slate-50 {
+  background-color: var(--surface-alt);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .border-slate-200,
+[data-dark="true"] main:not([data-admin-shell] *) .border-slate-100 {
+  border-color: var(--border-color);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-900,
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-800 {
+  color: var(--ink);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-600,
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-500 {
+  color: var(--muted);
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 input,
@@ -33,8 +128,15 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+
+[data-admin-shell="true"] input:focus,
+[data-admin-shell="true"] select:focus,
+[data-admin-shell="true"] textarea:focus {
   border-color: #4f46e5 !important;
-  box-shadow: 0 0 0 3px rgb(79 70 229 / 0.12);
+  box-shadow: 0 0 0 3px rgb(79 70 229 / 0.14);
 }
 
 @keyframes fadeIn {

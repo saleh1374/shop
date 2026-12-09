@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
+import { resolveThemeConfig, gridClasses } from "@/lib/theme";
 import { toFa } from "@/lib/format";
 import ProductCard from "@/components/product-card";
 import { ChevronIcon } from "@/components/icons";
@@ -75,7 +77,8 @@ export async function ProductsGrid({
       ? { views: "desc" as const }
       : { createdAt: "desc" as const };
 
-  const session = await getSession();
+  const [session, settings] = await Promise.all([getSession(), getSettings()]);
+  const themeCfg = resolveThemeConfig(settings);
   const [total, rawProducts, wishedRows] = await Promise.all([
     db.product.count({ where }),
     db.product.findMany({
@@ -131,9 +134,18 @@ export async function ProductsGrid({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className={gridClasses(themeCfg)}>
           {products.map((p) => (
-            <ProductCard key={p.id} product={p} viewMode="grid" initialWished={wishedSet.has(p.id)} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              viewMode="grid"
+              aspect={themeCfg.cardAspect}
+              showBrand={themeCfg.showCardBrand}
+              showQuickAdd={themeCfg.showQuickAdd}
+              imageInset={themeCfg.imageRadius !== "none"}
+              initialWished={wishedSet.has(p.id)}
+            />
           ))}
         </div>
       )}
@@ -143,7 +155,7 @@ export async function ProductsGrid({
           {currentPage > 1 && (
             <Link
               href={`/products?${param({ page: String(currentPage - 1) })}`}
-              className="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:border-indigo-400 transition"
+              className="w-9 h-9 t-btn border t-border t-surface flex items-center justify-center t-muted hover:text-[var(--ink)] transition"
             >
               <ChevronIcon className="w-4 h-4 rotate-180" />
             </Link>
@@ -152,13 +164,13 @@ export async function ProductsGrid({
             .filter((n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 1)
             .map((n, idx, arr) => (
               <span key={n} className="flex items-center gap-2">
-                {idx > 0 && arr[idx - 1] !== n - 1 && <span className="text-slate-400">…</span>}
+                {idx > 0 && arr[idx - 1] !== n - 1 && <span className="t-muted">…</span>}
                 <Link
                   href={`/products?${param({ page: String(n) })}`}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold transition ${
+                  className={`w-9 h-9 t-btn flex items-center justify-center text-sm font-bold transition ${
                     n === currentPage
-                      ? "bg-indigo-600 text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-indigo-400"
+                      ? "t-brand-bg"
+                      : "border t-border t-surface t-muted hover:text-[var(--ink)]"
                   }`}
                 >
                   {toFa(n)}
@@ -168,7 +180,7 @@ export async function ProductsGrid({
           {currentPage < totalPages && (
             <Link
               href={`/products?${param({ page: String(currentPage + 1) })}`}
-              className="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:border-indigo-400 transition"
+              className="w-9 h-9 t-btn border t-border t-surface flex items-center justify-center t-muted hover:text-[var(--ink)] transition"
             >
               <ChevronIcon className="w-4 h-4" />
             </Link>

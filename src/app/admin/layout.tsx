@@ -40,16 +40,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     unreadNotifications,
   };
 
+  const storeName = setting(s, "store_name", "فروشگاه");
+  const storeLogo = setting(s, "store_logo", "");
+
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
+    <div data-admin-shell="true" className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
       <header className="bg-slate-900 text-white sticky top-0 z-40 border-b border-slate-800 no-print">
         <div className="max-w-[1440px] mx-auto px-4 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/admin" className="flex items-center gap-2.5 font-black text-sm sm:text-base truncate">
-              <span className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-xs font-black shrink-0">
-                مد
-              </span>
-              <span className="truncate">پنل مدیریت {setting(s, "store_name", "فروشگاه")}</span>
+              {storeLogo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={storeLogo} alt={storeName} className="w-8 h-8 rounded-xl bg-white object-contain p-0.5 shrink-0" />
+              ) : (
+                <span className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-xs font-black shrink-0">
+                  {storeName.slice(0, 1)}
+                </span>
+              )}
+              <span className="truncate">پنل مدیریت {storeName}</span>
             </Link>
           </div>
 

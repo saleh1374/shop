@@ -26,13 +26,14 @@ export default async function InvoicePage({
   if (order.userId !== user.id && !isAdmin) notFound();
 
   const s = await getSettings();
-  const storeName = setting(s, "store_name", "فروشگاه نمونه");
+  const storeName = setting(s, "store_name", "فروشگاه");
+  const storeLogo = setting(s, "store_logo", "");
   const storePhone = setting(s, "phone", "");
   const storeAddress = setting(s, "address", "");
   const st = orderStatusLabel(order.status);
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 print:bg-white print:p-0">
+    <div className="min-h-screen bg-slate-100 text-slate-900 py-8 px-4 print:bg-white print:p-0">
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center justify-between no-print">
           <Link
@@ -46,10 +47,16 @@ export default async function InvoicePage({
 
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:rounded-none">
           <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-2 border-slate-200">
-            <div>
-              <h1 className="text-2xl font-black text-slate-900">{storeName}</h1>
-              {storePhone && <div className="text-xs text-slate-500 mt-1">تلفن: {storePhone}</div>}
-              {storeAddress && <div className="text-xs text-slate-500 mt-0.5">{storeAddress}</div>}
+            <div className="flex items-start gap-3">
+              {storeLogo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={storeLogo} alt={storeName} className="w-12 h-12 rounded-xl object-contain border border-slate-100 p-1 shrink-0" />
+              )}
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">{storeName}</h1>
+                {storePhone && <div className="text-xs text-slate-500 mt-1">تلفن: {storePhone}</div>}
+                {storeAddress && <div className="text-xs text-slate-500 mt-0.5">{storeAddress}</div>}
+              </div>
             </div>
             <div className="text-left">
               <div className="text-xs font-bold text-slate-400">صورتحساب فروش</div>

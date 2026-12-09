@@ -1276,6 +1276,11 @@ export async function saveSettings(formData: FormData) {
 
   const textKeys = [
     "store_name",
+    "store_tagline",
+    "store_logo",
+    "seo_title",
+    "seo_keywords",
+    "og_image",
     "store_description",
     "store_url",
     "store_email",
@@ -1287,6 +1292,10 @@ export async function saveSettings(formData: FormData) {
     "whatsapp",
     "enamad_code",
     "zarinpal_merchant",
+    "bank_card_number",
+    "bank_card_owner",
+    "bank_name",
+    "google_client_id",
     "smtp_host",
     "smtp_port",
     "smtp_user",
@@ -1297,20 +1306,31 @@ export async function saveSettings(formData: FormData) {
   ];
 
   for (const key of textKeys) {
-    const val = toEnDigits(String(formData.get(key) ?? "")).trim();
-    await setSetting(key, val);
+    if (!formData.has(key)) continue;
+    const rawVal = String(formData.get(key) ?? "").trim();
+    const numericKeys = new Set(["shipping_fee", "free_shipping_threshold", "low_stock_threshold", "cod_cancel_hours", "smtp_port"]);
+    await setSetting(key, numericKeys.has(key) ? toEnDigits(rawVal) : rawVal);
   }
 
-  // رمز SMTP فقط در صورتی که مقدار جدید وارد شده باشد جایگزین شود
+  // رمز SMTP و Google Client Secret فقط در صورتی که مقدار جدید وارد شده باشد جایگزین شود
   const newSmtpPass = String(formData.get("smtp_pass") ?? "");
   if (newSmtpPass.trim()) {
     await setSetting("smtp_pass", newSmtpPass.trim());
   }
+  const newGoogleSecret = String(formData.get("google_client_secret") ?? "");
+  if (newGoogleSecret.trim()) {
+    await setSetting("google_client_secret", newGoogleSecret.trim());
+  }
 
   // چک‌باکس‌های بولی
   await setSetting("cod_enabled", formData.get("cod_enabled") === "on" ? "true" : "false");
+  await setSetting("card_to_card_enabled", formData.get("card_to_card_enabled") === "on" ? "true" : "false");
+  await setSetting("zarinpal_sandbox", formData.get("zarinpal_sandbox") === "on" ? "true" : "false");
+  await setSetting("allow_test_payment", formData.get("allow_test_payment") === "on" ? "true" : "false");
+  await setSetting("google_auth_enabled", formData.get("google_auth_enabled") === "on" ? "true" : "false");
   await setSetting("maintenance_mode", formData.get("maintenance_mode") === "on" ? "true" : "false");
 
+  clearPublicCache();
   resetEmailCache();
 
   await logAudit({
@@ -1318,9 +1338,99 @@ export async function saveSettings(formData: FormData) {
     actorName: admin.name,
     action: "UPDATE",
     entityType: "SETTINGS",
-    details: "بروزرسانی تنظیمات فروشگاه و ارسال/ایمیل",
+    details: "بروزرسانی تنظیمات فروشگاه، برندینگ و سئو",
   });
 
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/appearance");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function saveAppearance(formData: FormData) {
+  const admin = await guard();
+
+  const textFields = [
+    "store_name",
+    "store_tagline",
+    "store_logo",
+    "theme_preset",
+    "store_layout",
+    "card_aspect",
+    "radius_style",
+    "image_radius",
+    "card_style",
+    "header_style",
+    "grid_columns",
+    "grid_gap",
+    "custom_brand_color",
+    "custom_bg_color",
+    "custom_surface_color",
+    "custom_ink_color",
+    "announcement_bg_color",
+    "header_bg_color",
+    "header_text_color",
+    "footer_bg_color",
+    "footer_text_color",
+    "header_bg_image",
+    "header_bg_overlay",
+    "hero_image_url",
+    "hero_eyebrow",
+    "hero_title",
+    "hero_subtitle",
+    "hero_button_text",
+    "hero_button_link",
+    "hero_secondary_text",
+    "bottom_banner_image",
+    "bottom_banner_title",
+    "bottom_banner_subtitle",
+    "bottom_banner_button",
+    "categories_title",
+    "featured_title",
+    "latest_title",
+    "perk_1_title",
+    "perk_1_desc",
+    "perk_2_title",
+    "perk_2_desc",
+    "perk_3_title",
+    "perk_3_desc",
+    "perk_4_title",
+    "perk_4_desc",
+    "footer_copyright",
+    "brand_story",
+    "featured_product_id",
+    "announcement_text",
+  ];
+
+  for (const key of textFields) {
+    if (!formData.has(key)) continue;
+    await setSetting(key, String(formData.get(key) ?? "").trim());
+  }
+
+  const boolFields = [
+    "show_announcement",
+    "show_categories",
+    "show_perks",
+    "show_featured",
+    "show_latest",
+    "show_bottom_banner",
+    "show_card_brand",
+    "show_quick_add",
+  ];
+  for (const key of boolFields) {
+    await setSetting(key, formData.get(key) === "on" ? "true" : "false");
+  }
+
+  clearPublicCache();
+  await logAudit({
+    actorId: admin.id,
+    actorName: admin.name,
+    action: "UPDATE",
+    entityType: "APPEARANCE",
+    details: `تغییر پوسته به ${String(formData.get("theme_preset") ?? "")} و چیدمان ${String(formData.get("store_layout") ?? "")}`,
+  });
+
+  revalidatePath("/admin/appearance");
   revalidatePath("/admin/settings");
   revalidatePath("/", "layout");
   return { ok: true };

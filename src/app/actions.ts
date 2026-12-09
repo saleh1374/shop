@@ -15,10 +15,10 @@ import {
   cartItemPrice,
 } from "@/lib/cart";
 import { applyDiscount } from "@/lib/discount";
-import { getActiveGateway } from "@/lib/payment";
+import { resolvePaymentConfig, requestZarinpalPayment } from "@/lib/payment";
 import { shippingFee } from "@/lib/shipping";
 import { notify, notifyAdmins } from "@/lib/notify";
-import { getSettings, setting } from "@/lib/settings";
+import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { toEnDigits, safeRedirectPath } from "@/lib/format";
 import type { TicketDepartment, TicketPriority } from "@/generated/prisma/enums";
@@ -417,9 +417,10 @@ export async function createOrder(input: OrderInput) {
 
   const s = await getSettings();
   const isCod = parsed.data.paymentMethod === "cod";
-  if (isCod && setting(s, "cod_enabled", "true") === "false") {
-    return { error: "پرداخت در محل در حال حاضر غیرفعال است" };
+  if (isCod && setting(s, "cod_enabled", "false") !== "true") {
+    return { error: "پرداخت در محل در حال حاضر غیرفعال است — لطفاً از پرداخت آنلاین یا کارت‌به‌کارت استفاده کنید" };
   }
+  const payCfg = resolvePaymentConfig(s);
 
   for (const item of cartItems) {
     if (!item.product.active) {
@@ -492,7 +493,13 @@ export async function createOrder(input: OrderInput) {
           postalCode: parsed.data.postalCode || null,
           address: parsed.data.address,
           note: parsed.data.note || null,
-          paymentGateway: isCod ? "cod" : "simulation",
+          paymentGateway: isCod
+            ? "cod"
+            : payCfg.zarinpalEnabled
+            ? "zarinpal"
+            : payCfg.cardToCardEnabled
+            ? "card_to_card"
+            : "online",
           paidAt: isCod ? new Date() : null,
           userId: session.id,
           items: {
@@ -546,12 +553,15 @@ export async function createOrder(input: OrderInput) {
   redirect(`/payment/${order.id}`);
 }
 
-export async function payOrder(orderId: string) {
+export async function payOrder(orderId: string): Promise<{ error?: string; redirectUrl?: string }> {
   const session = await requireUser(`/payment/${orderId}`);
-  const order = await db.order.findUnique({
-    where: { id: orderId },
-    include: { items: true },
-  });
+  const [order, s] = await Promise.all([
+    db.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    }),
+    getSettings(),
+  ]);
   if (!order) return { error: "سفارش یافت نشد" };
   if (order.userId !== session.id && session.role !== "ADMIN") {
     return { error: "دسترسی غیرمجاز به این سفارش" };
@@ -563,10 +573,57 @@ export async function payOrder(orderId: string) {
     return { error: "این سفارش قابل پرداخت نیست" };
   }
 
-  const gateway = getActiveGateway();
-  const result = await gateway.verifyPayment(order, { status: "ok" });
-  if (!result.ok) return { error: result.error ?? "پرداخت ناموفق بود" };
+  // بررسی موجودی کالاها پیش از ورود به درگاه بانکی
+  for (const item of order.items) {
+    if (!item.productId) continue;
+    const prod = await db.product.findUnique({ where: { id: item.productId }, select: { stock: true, active: true } });
+    if (!prod || !prod.active || prod.stock < item.quantity) {
+      return { error: `موجودی «${item.productName}» کافی نیست` };
+    }
+  }
 
+  const payCfg = resolvePaymentConfig(s);
+
+  // ۱. درگاه واقعی زرین‌پال (یا سندباکس رسمی زرین‌پال)
+  if (payCfg.zarinpalEnabled) {
+    const baseUrl = getSafeBaseUrl(s);
+    const storeName = setting(s, "store_name", "فروشگاه");
+    const callbackUrl = `${baseUrl}/api/payment/callback?orderId=${encodeURIComponent(order.id)}`;
+
+    const req = await requestZarinpalPayment({
+      merchantId: payCfg.zarinpalMerchant,
+      sandbox: payCfg.zarinpalSandbox,
+      amountToman: order.total,
+      description: `پرداخت سفارش #${order.orderNumber} از ${storeName}`,
+      callbackUrl,
+      mobile: order.customerPhone,
+      email: order.customerEmail,
+    });
+
+    if (!req.ok) {
+      return { error: req.error };
+    }
+
+    await db.order.update({
+      where: { id: order.id },
+      data: {
+        paymentGateway: payCfg.zarinpalSandbox ? "zarinpal-sandbox" : "zarinpal",
+        paymentRef: req.authority,
+      },
+    });
+
+    return { redirectUrl: req.payUrl };
+  }
+
+  // ۲. اگر درگاه واقعی متصل نیست و پرداخت آزمایشی هم خاموش است (حالت امن پیش‌فرض)
+  if (!payCfg.allowTestPayment) {
+    return {
+      error: "درگاه پرداخت آنلاین هنوز فعال نشده است. امکان تایید سفارش بدون پرداخت واقعی وجود ندارد.",
+    };
+  }
+
+  // ۳. حالت تست لوکال (فقط در صورتی که مدیر صراحتاً روشن کرده باشد)
+  const testRef = `TEST-${order.orderNumber}`;
   try {
     await db.$transaction(async (tx) => {
       for (const item of order.items) {
@@ -583,7 +640,7 @@ export async function payOrder(orderId: string) {
 
       await tx.order.update({
         where: { id: order.id },
-        data: { status: "PAID", paymentRef: result.ref, paidAt: new Date() },
+        data: { status: "PAID", paymentGateway: "test-simulation", paymentRef: testRef, paidAt: new Date() },
       });
 
       await tx.orderStatusHistory.create({
@@ -591,7 +648,7 @@ export async function payOrder(orderId: string) {
           orderId: order.id,
           fromStatus: "PENDING",
           toStatus: "PAID",
-          note: `پرداخت آنلاین با کد پیگیری ${result.ref ?? "-"}`,
+          note: `پرداخت آزمایشی لوکال (کد ${testRef})`,
           changedBy: session.name,
         },
       });
@@ -603,8 +660,8 @@ export async function payOrder(orderId: string) {
   if (order.userId) {
     await notify(
       order.userId,
-      "پرداخت تأیید شد 💳",
-      `پرداخت سفارش #${order.orderNumber} با موفقیت انجام شد.`,
+      "پرداخت آزمایشی ثبت شد",
+      `سفارش #${order.orderNumber} در حالت تست تایید شد.`,
       "STATUS",
       order.id
     );
@@ -614,6 +671,72 @@ export async function payOrder(orderId: string) {
   revalidatePath("/account/orders");
   revalidatePath(`/account/orders/${order.id}`);
   redirect(`/payment/result?order=${order.orderNumber}&status=success`);
+}
+
+export async function submitCardToCardReceipt(orderId: string, trackingCode: string, last4 = "") {
+  const session = await requireUser(`/payment/${orderId}`);
+  if (!checkRateLimit("c2c", session.id, 6, 60_000)) {
+    return { error: "تعداد درخواست‌ها زیاد است؛ لطفاً کمی صبر کنید" };
+  }
+
+  const cleanCode = toEnDigits(trackingCode).trim();
+  const cleanLast4 = toEnDigits(last4).replace(/\D/g, "").slice(0, 4);
+  if (cleanCode.length < 4 || cleanCode.length > 32) {
+    return { error: "شماره پیگیری واریز باید بین ۴ تا ۳۲ کاراکتر باشد" };
+  }
+
+  const [order, s] = await Promise.all([
+    db.order.findUnique({ where: { id: orderId } }),
+    getSettings(),
+  ]);
+  if (!order) return { error: "سفارش یافت نشد" };
+  if (order.userId !== session.id && session.role !== "ADMIN") {
+    return { error: "دسترسی غیرمجاز" };
+  }
+  if (order.status !== "PENDING") {
+    return { error: "وضعیت این سفارش دیگر در انتظار پرداخت نیست" };
+  }
+
+  const payCfg = resolvePaymentConfig(s);
+  if (!payCfg.cardToCardEnabled) {
+    return { error: "روش کارت‌به‌کارت در حال حاضر فعال نیست" };
+  }
+
+  const refValue = `C2C:${cleanCode}${cleanLast4 ? ` (کارت *${cleanLast4})` : ""}`;
+
+  // توجه امنیتی: وضعیت سفارش همچنان PENDING می‌ماند تا مدیر پس از چک کردن حساب بانکی تایید کند!
+  await db.order.update({
+    where: { id: order.id },
+    data: {
+      paymentGateway: "card_to_card",
+      paymentRef: refValue,
+      statusHistory: {
+        create: {
+          fromStatus: "PENDING",
+          toStatus: "PENDING",
+          note: `ثبت رسید کارت‌به‌کارت توسط مشتری — کد پیگیری: ${cleanCode}${
+            cleanLast4 ? ` (۴ رقم آخر کارت: ${cleanLast4})` : ""
+          } — در انتظار بررسی حساب بانکی توسط مدیر`,
+          changedBy: session.name,
+        },
+      },
+    },
+  });
+
+  await notifyAdmins(
+    "رسید کارت‌به‌کارت جدید — نیاز به بررسی حساب 💳",
+    `مشتری ${order.customerName} برای سفارش #${order.orderNumber} (${order.total.toLocaleString(
+      "fa-IR"
+    )} تومان) کد پیگیری ${cleanCode} ثبت کرد. پس از چک کردن واریز بانکی، سفارش را تایید کنید.`,
+    "ORDER",
+    order.id
+  );
+
+  revalidatePath(`/payment/${order.id}`);
+  revalidatePath(`/account/orders/${order.id}`);
+  revalidatePath(`/admin/orders/${order.id}`);
+  revalidatePath("/admin/orders");
+  return { ok: true };
 }
 
 export async function checkDiscount(code: string, subtotal: number) {

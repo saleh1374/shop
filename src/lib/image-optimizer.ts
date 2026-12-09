@@ -1,12 +1,13 @@
 import sharp from "sharp";
 
-export type ImagePreset = "product" | "category" | "banner" | "avatar";
+export type ImagePreset = "product" | "category" | "banner" | "avatar" | "logo";
 
 const PRESETS: Record<ImagePreset, { width: number; height: number; fit: "inside" | "cover"; quality: number }> = {
   product: { width: 1200, height: 1200, fit: "inside", quality: 82 },
   category: { width: 600, height: 600, fit: "cover", quality: 82 },
   banner: { width: 1600, height: 900, fit: "inside", quality: 84 },
   avatar: { width: 320, height: 320, fit: "cover", quality: 82 },
+  logo: { width: 400, height: 400, fit: "inside", quality: 90 },
 };
 
 const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp", "gif", "avif", "tiff"]);

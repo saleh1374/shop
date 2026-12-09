@@ -98,15 +98,24 @@ export default async function PaymentResultPage({
           </div>
 
           <div className="flex gap-3 pt-4">
-            <Link
-              href={`/account/orders/${order.id}`}
-              className="flex-1 h-11 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 transition text-sm"
-            >
-              <TruckIcon className="w-5 h-5" /> جزئیات و پیگیری
-            </Link>
+            {!isConfirmed && order.status === "PENDING" ? (
+              <Link
+                href={`/payment/${order.id}`}
+                className="flex-1 h-11 t-btn t-brand-bg font-bold flex items-center justify-center gap-2 transition text-sm"
+              >
+                پرداخت مجدد سفارش
+              </Link>
+            ) : (
+              <Link
+                href={`/account/orders/${order.id}`}
+                className="flex-1 h-11 t-btn t-brand-bg font-bold flex items-center justify-center gap-2 transition text-sm"
+              >
+                <TruckIcon className="w-5 h-5" /> جزئیات و پیگیری
+              </Link>
+            )}
             <Link
               href="/products"
-              className="flex-1 h-11 rounded-xl border border-slate-200 text-slate-700 font-bold flex items-center justify-center hover:border-indigo-400 transition text-sm"
+              className="flex-1 h-11 t-btn border t-border t-ink font-bold flex items-center justify-center hover:opacity-75 transition text-sm"
             >
               ادامه خرید
             </Link>

@@ -45,23 +45,26 @@ export default function AddToCartButton({
   return (
     <div className={`flex items-center gap-2 ${compact ? "" : "w-full"}`}>
       {showQuantity && stock > 1 && (
-        <div className="flex items-center bg-slate-100 rounded-xl p-1 h-12 shrink-0">
+        <div
+          className="flex items-center t-surface-alt t-btn p-1 h-12 shrink-0 border"
+          style={{ borderColor: "var(--border-color)" }}
+        >
           <button
             type="button"
             onClick={() => setQty((q) => Math.min(stock, q + 1))}
             disabled={qty >= stock}
             aria-label="افزایش تعداد"
-            className="w-8 h-10 rounded-lg bg-white flex items-center justify-center text-slate-700 disabled:opacity-40"
+            className="w-8 h-10 t-btn t-surface flex items-center justify-center t-ink disabled:opacity-40"
           >
             <PlusIcon className="w-4 h-4" />
           </button>
-          <span className="w-8 text-center font-black text-sm">{toFa(qty)}</span>
+          <span className="w-8 text-center font-black text-sm t-ink">{toFa(qty)}</span>
           <button
             type="button"
             onClick={() => setQty((q) => Math.max(1, q - 1))}
             disabled={qty <= 1}
             aria-label="کاهش تعداد"
-            className="w-8 h-10 rounded-lg bg-white flex items-center justify-center text-slate-700 disabled:opacity-40"
+            className="w-8 h-10 t-btn t-surface flex items-center justify-center t-ink disabled:opacity-40"
           >
             <MinusIcon className="w-4 h-4" />
           </button>
@@ -72,14 +75,14 @@ export default function AddToCartButton({
         type="button"
         onClick={handle}
         disabled={disabled}
-        className={`rounded-xl font-extrabold flex items-center justify-center gap-2 transition ${
-          compact ? "h-9 px-3 text-xs w-full" : "flex-1 h-12"
+        className={`t-btn font-extrabold flex items-center justify-center gap-2 transition ${
+          compact ? "h-9 px-3 text-xs w-full" : "flex-1 h-12 text-sm"
         } ${
           disabled
             ? "bg-slate-200 text-slate-400 cursor-not-allowed"
             : done
             ? "bg-emerald-600 text-white"
-            : "bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98]"
+            : "t-brand-bg active:scale-[0.98]"
         }`}
       >
         {done ? (

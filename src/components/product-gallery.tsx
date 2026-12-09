@@ -68,7 +68,8 @@ export default function ProductGallery({
       <div className="relative flex-1">
         <div
           ref={imgRef}
-          className="group relative aspect-square rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden cursor-zoom-in"
+          className="group relative aspect-square border t-border t-surface-alt overflow-hidden cursor-zoom-in"
+          style={{ borderRadius: "max(var(--radius-img), var(--radius-card))" }}
           onMouseEnter={() => setZoomed(true)}
           onMouseLeave={() => setZoomed(false)}
           onMouseMove={handleMouseMove}

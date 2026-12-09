@@ -10,6 +10,7 @@ const ALLOWED_FOLDERS: Record<string, ImagePreset> = {
   products: "product",
   categories: "category",
   banners: "banner",
+  branding: "logo",
 };
 const MAX_SIZE = 10 * 1024 * 1024; // حداکثر ۱۰ مگابایت ورودی، سپس به WebP سبک تبدیل می‌شود
 

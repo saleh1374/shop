@@ -10,11 +10,13 @@ import { addToCart } from "@/app/actions";
 import { useToast } from "@/components/toast-provider";
 import WishlistButton from "@/components/wishlist-button";
 import { StarIcon, CartIcon } from "@/components/icons";
+import type { CardAspectMode } from "@/lib/theme";
 
 type ProductForCard = {
   id: string;
   name: string;
   slug: string;
+  brand?: string | null;
   price: number;
   salePrice: number | null;
   stock: number;
@@ -24,14 +26,28 @@ type ProductForCard = {
   _count?: { reviews: number };
 };
 
+const ASPECT_CLASS: Record<CardAspectMode, string> = {
+  square: "aspect-square",
+  portrait: "aspect-[3/4]",
+  landscape: "aspect-[4/3]",
+};
+
 export default function ProductCard({
   product,
   viewMode = "grid",
   initialWished = false,
+  aspect = "square",
+  showBrand = true,
+  showQuickAdd = true,
+  imageInset = false,
 }: {
   product: ProductForCard;
   viewMode?: "grid" | "list";
   initialWished?: boolean;
+  aspect?: CardAspectMode;
+  showBrand?: boolean;
+  showQuickAdd?: boolean;
+  imageInset?: boolean;
 }) {
   const price = cartItemPrice(product);
   const hasSale = product.salePrice && product.salePrice > 0 && product.salePrice < product.price;
@@ -40,9 +56,11 @@ export default function ProductCard({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const { toast } = useToast();
-  const currentImage = hovered && images.length > 1 ? images[1].url : images[0]?.url;
+  const primaryImage = images[0]?.url;
+  const secondaryImage = images[1]?.url;
   const avgRating = product._avg?.rating ?? 0;
   const reviewCount = product._count?.reviews ?? 0;
+  const discountPct = hasSale ? Math.round(((product.price - price) / product.price) * 100) : 0;
 
   function handleAddToCart(e: React.MouseEvent) {
     e.preventDefault();
@@ -61,58 +79,72 @@ export default function ProductCard({
   if (viewMode === "list") {
     return (
       <div
-        className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-200 flex flex-row relative"
+        className="group t-card overflow-hidden hover:shadow-md transition-all duration-200 flex flex-row relative"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
-        <Link href={`/products/${product.slug}`} className="relative w-36 sm:w-48 h-36 sm:h-48 shrink-0 bg-slate-50 overflow-hidden block">
-          {currentImage ? (
-            <Image src={currentImage} alt={product.name} fill sizes="192px" className="object-cover group-hover:scale-105 transition-transform duration-300" />
+        <Link
+          href={`/products/${product.slug}`}
+          className="relative w-36 sm:w-48 h-36 sm:h-48 shrink-0 t-surface-alt overflow-hidden block"
+        >
+          {primaryImage ? (
+            <Image
+              src={hovered && secondaryImage ? secondaryImage : primaryImage}
+              alt={product.name}
+              fill
+              sizes="192px"
+              className="object-cover group-hover:scale-105 transition-transform duration-500"
+            />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-slate-300 text-sm">بدون تصویر</div>
+            <div className="w-full h-full flex items-center justify-center t-muted text-xs">بدون تصویر</div>
           )}
           {hasSale && (
-            <span className="absolute top-2 right-2 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-lg">
-              {toFa(Math.round(((product.price - price) / product.price) * 100))}٪
+            <span className="absolute top-2.5 right-2.5 bg-rose-600 text-white text-[11px] font-bold px-2 py-0.5 t-badge">
+              {toFa(discountPct)}٪−
             </span>
           )}
         </Link>
         <div className="flex-1 p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <Link href={`/products/${product.slug}`} className="text-sm font-bold text-slate-800 hover:text-indigo-600 line-clamp-2">
-                {product.name}
-              </Link>
+              <div>
+                {product.brand && (
+                  <div className="text-[11px] font-semibold t-muted mb-0.5">{product.brand}</div>
+                )}
+                <Link href={`/products/${product.slug}`} className="text-sm font-bold t-ink hover:opacity-75 line-clamp-2 transition">
+                  {product.name}
+                </Link>
+              </div>
               <WishlistButton productId={product.id} initialWished={initialWished} size="sm" />
             </div>
             {avgRating > 0 && (
               <div className="flex items-center gap-1 mt-1.5">
                 <div className="flex text-amber-400" dir="ltr">
                   {[1, 2, 3, 4, 5].map((n) => (
-                    <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= Math.round(avgRating) ? "fill-current" : "text-slate-200"}`} />
+                    <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= Math.round(avgRating) ? "fill-current" : "opacity-25"}`} />
                   ))}
                 </div>
-                <span className="text-xs text-slate-400">({toFa(reviewCount)})</span>
+                <span className="text-xs t-muted">({toFa(reviewCount)})</span>
               </div>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
             <div>
-              {hasSale && <div className="text-xs text-slate-400 line-through">{toToman(product.price)}</div>}
-              <div className="text-lg font-extrabold text-indigo-700">{toToman(price)}</div>
+              {hasSale && <div className="text-xs t-muted line-through">{toToman(product.price)}</div>}
+              <div className="text-base font-black t-ink">{toToman(price)}</div>
             </div>
             {product.stock > 0 ? (
               <button
                 type="button"
                 onClick={handleAddToCart}
                 disabled={pending}
-                className="h-9 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-indigo-700 transition disabled:opacity-60"
+                className="h-9 px-4 t-btn t-brand-bg text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-60"
               >
                 <CartIcon className="w-4 h-4" />
                 {pending ? "..." : "افزودن به سبد"}
               </button>
             ) : (
-              <span className="text-xs text-red-600 font-bold">ناموجود</span>
+              <span className="text-xs text-rose-600 font-bold">ناموجود</span>
             )}
           </div>
         </div>
@@ -121,47 +153,73 @@ export default function ProductCard({
   }
 
   return (
-    <div
-      className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col relative"
+    <article
+      className={`group t-product-card overflow-hidden transition-all duration-300 hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.18)] flex flex-col relative ${
+        imageInset ? "p-2" : ""
+      }`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* دکمه علاقه‌مندی */}
-      <div className="absolute top-2 left-2 z-10">
+      {/* علاقه‌مندی */}
+      <div className={`absolute z-10 ${imageInset ? "top-4 left-4" : "top-2.5 left-2.5"}`}>
         <WishlistButton productId={product.id} initialWished={initialWished} size="sm" />
       </div>
 
-      {/* بج تخفیف و ناموجود */}
-      <div className="absolute top-2 right-2 z-10 flex flex-col gap-1">
+      {/* برچسب تخفیف / ناموجود */}
+      <div className={`absolute z-10 flex flex-col gap-1 ${imageInset ? "top-4 right-4" : "top-2.5 right-2.5"}`}>
         {hasSale && (
-          <span className="bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-sm">
-            {toFa(Math.round(((product.price - price) / product.price) * 100))}٪ تخفیف
+          <span className="bg-rose-600 text-white text-[11px] font-bold px-2 py-0.5 t-badge tracking-tight">
+            {toFa(discountPct)}٪−
           </span>
         )}
         {product.stock === 0 && (
-          <span className="bg-slate-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-sm">ناموجود</span>
+          <span className="bg-zinc-900/85 text-white text-[11px] font-bold px-2 py-0.5 t-badge">
+            ناموجود
+          </span>
         )}
       </div>
 
-      {/* تصویر */}
-      <Link href={`/products/${product.slug}`} className="relative aspect-square bg-slate-50 overflow-hidden block">
-        {currentImage ? (
-          <Image
-            src={currentImage}
-            alt={product.name}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
-          />
+      {/* قاب تصویر واقعی با نرمی قابل تنظیم و افکت نرم نمایش تصویر دوم */}
+      <Link
+        href={`/products/${product.slug}`}
+        className={`relative ${ASPECT_CLASS[aspect]} t-surface-alt t-img-frame overflow-hidden block`}
+      >
+        {primaryImage ? (
+          <>
+            <Image
+              src={primaryImage}
+              alt={product.name}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className={`object-cover transition-all duration-500 ease-out ${
+                hovered && secondaryImage ? "opacity-0 scale-105" : "opacity-100 group-hover:scale-[1.04]"
+              }`}
+            />
+            {secondaryImage && (
+              <Image
+                src={secondaryImage}
+                alt={`${product.name} - نمای دوم`}
+                fill
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                className={`object-cover transition-all duration-500 ease-out ${
+                  hovered ? "opacity-100 scale-[1.04]" : "opacity-0 scale-100"
+                }`}
+              />
+            )}
+          </>
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-300 text-sm">بدون تصویر</div>
+          <div className="w-full h-full flex items-center justify-center t-muted text-xs">بدون تصویر</div>
         )}
       </Link>
 
-      {/* اطلاعات */}
-      <div className="p-3 flex flex-col gap-1.5 flex-1">
+      {/* جزئیات محصول */}
+      <div className={`${imageInset ? "pt-3 px-1.5 pb-1.5" : "p-3.5"} flex flex-col gap-1.5 flex-1`}>
+        {showBrand && product.brand && (
+          <div className="text-[11px] font-semibold t-muted tracking-wide truncate">{product.brand}</div>
+        )}
+
         <Link href={`/products/${product.slug}`}>
-          <h3 className="text-sm font-bold text-slate-800 line-clamp-2 leading-6 min-h-10 hover:text-indigo-600 transition">
+          <h3 className="text-sm font-bold t-ink line-clamp-2 leading-6 min-h-[2.75rem] group-hover:opacity-75 transition">
             {product.name}
           </h3>
         </Link>
@@ -170,32 +228,36 @@ export default function ProductCard({
           <div className="flex items-center gap-1">
             <div className="flex text-amber-400" dir="ltr">
               {[1, 2, 3, 4, 5].map((n) => (
-                <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= Math.round(avgRating) ? "fill-current" : "text-slate-200"}`} />
+                <StarIcon key={n} className={`w-3 h-3 ${n <= Math.round(avgRating) ? "fill-current" : "opacity-25"}`} />
               ))}
             </div>
-            <span className="text-xs text-slate-400">({toFa(reviewCount)})</span>
+            <span className="text-[11px] t-muted">({toFa(reviewCount)})</span>
           </div>
         )}
 
-        <div className="mt-auto pt-2 border-t border-slate-100 flex items-end justify-between gap-2">
-          <div>
-            {hasSale && <div className="text-[11px] text-slate-400 line-through">{toToman(product.price)}</div>}
-            <div className="text-sm sm:text-base font-extrabold text-indigo-700">{toToman(price)}</div>
+        <div
+          className="mt-auto pt-2.5 border-t flex items-end justify-between gap-2"
+          style={{ borderColor: "var(--border-color)" }}
+        >
+          <div className="min-w-0">
+            {hasSale && <div className="text-[11px] t-muted line-through leading-tight">{toToman(product.price)}</div>}
+            <div className="text-sm sm:text-[15px] font-black t-ink truncate">{toToman(price)}</div>
           </div>
-          {product.stock > 0 && (
+
+          {showQuickAdd && product.stock > 0 && (
             <button
               type="button"
               onClick={handleAddToCart}
               disabled={pending}
               aria-label="افزودن به سبد خرید"
               title="افزودن به سبد خرید"
-              className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white flex items-center justify-center transition shrink-0 disabled:opacity-50"
+              className="w-9 h-9 t-btn t-accent-soft hover:bg-[var(--brand)] hover:text-[var(--brand-fg)] flex items-center justify-center transition shrink-0 disabled:opacity-50"
             >
               <CartIcon className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
