@@ -1,35 +1,34 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
-const viewAttempts = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT = 20;
-const RATE_WINDOW = 60_000;
-
-function checkRate(ip: string): boolean {
-  const now = Date.now();
-  const entry = viewAttempts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    viewAttempts.set(ip, { count: 1, resetAt: now + RATE_WINDOW });
-    return true;
-  }
-  if (entry.count >= RATE_LIMIT) return false;
-  entry.count++;
-  return true;
-}
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip") ?? "unknown";
-    if (!checkRate(ip)) {
+    const origin = req.headers.get("origin");
+    const host = req.headers.get("host");
+    if (origin && host) {
+      try {
+        if (new URL(origin).host !== host) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      } catch {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    const ip = getClientIp(req);
+    if (!checkRateLimit("product_view", ip, 30, 60_000)) {
       return NextResponse.json({ ok: true });
     }
 
     const { productId } = await req.json();
-    if (!productId || typeof productId !== "string") {
+    if (!productId || typeof productId !== "string" || productId.length > 50) {
       return NextResponse.json({ error: "Invalid" }, { status: 400 });
     }
-    await db.product.update({
-      where: { id: productId },
+    await db.product.updateMany({
+      where: { id: productId, active: true },
       data: { views: { increment: 1 } },
     });
     return NextResponse.json({ ok: true });
