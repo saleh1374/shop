@@ -1,5 +1,7 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 import { toFa } from "@/lib/format";
 import { ProductsGrid } from "@/components/products-grid";
 import ProductsSidebar from "@/components/products-sidebar";
@@ -8,6 +10,42 @@ import ActiveFilters from "@/components/active-filters";
 import { ChevronIcon, HomeIcon, GridIcon, ListIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const s = await getSettings();
+  const storeName = setting(s, "store_name", "فروشگاه");
+  const baseUrl = getSafeBaseUrl(s);
+
+  let title = "همه محصولات";
+  let description = `مشاهده و خرید آنلاین تمام محصولات ${storeName} با ضمانت اصالت و ارسال سریع`;
+  let canonical = `${baseUrl}/products`;
+
+  if (sp.category) {
+    const cat = await db.category.findUnique({ where: { slug: sp.category }, select: { name: true, slug: true } });
+    if (cat) {
+      title = `خرید ${cat.name}`;
+      description = `بهترین قیمت و خرید آنلاین محصولات دسته‌بندی ${cat.name} در ${storeName}`;
+      canonical = `${baseUrl}/products?category=${encodeURIComponent(cat.slug)}`;
+    }
+  } else if (sp.q) {
+    title = `جستجو: ${sp.q}`;
+  }
+
+  const hasFilterNoise = Boolean(sp.q || sp.min || sp.max || sp.sort || sp.inStock || sp.onSale || sp.view || (sp.page && sp.page !== "1"));
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: hasFilterNoise ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: { title, description, url: canonical, type: "website" },
+  };
+}
 
 const SORTS = [
   { id: "newest", label: "جدیدترین" },
@@ -28,30 +66,40 @@ export default async function ProductsPage({
   const min = sp.min;
   const max = sp.max;
   const view = sp.view ?? "grid";
+  const inStock = sp.inStock === "1";
+  const onSale = sp.onSale === "1";
 
   const categories = await db.category.findMany({
-    orderBy: { name: "asc" },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
       children: {
-        orderBy: { name: "asc" },
-        include: { products: { select: { id: true } } },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        include: { products: { where: { active: true }, select: { id: true } } },
       },
-      products: { select: { id: true } },
+      products: { where: { active: true }, select: { id: true } },
     },
   });
 
-  const link = (extra: Record<string, string>) => {
+  const link = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    if (category) p.set("category", category);
-    if (q) p.set("q", q);
-    if (sort && sort !== "newest") p.set("sort", sort);
-    if (min) p.set("min", min);
-    if (max) p.set("max", max);
-    for (const [k, v] of Object.entries(extra)) p.set(k, v);
-    return `/products?${p.toString()}`;
+    const merged: Record<string, string | undefined> = {
+      category,
+      q,
+      sort: sort !== "newest" ? sort : undefined,
+      min,
+      max,
+      view: view !== "grid" ? view : undefined,
+      inStock: inStock ? "1" : undefined,
+      onSale: onSale ? "1" : undefined,
+      ...extra,
+    };
+    for (const [k, v] of Object.entries(merged)) {
+      if (v) p.set(k, v);
+    }
+    const qs = p.toString();
+    return qs ? `/products?${qs}` : "/products";
   };
 
-  // فیلترهای فعال
   const activeFilters: { key: string; label: string; value: string }[] = [];
   if (q) activeFilters.push({ key: "q", label: "جستجو", value: q });
   if (category) {
@@ -61,19 +109,18 @@ export default async function ProductsPage({
   if (min) activeFilters.push({ key: "min", label: "حداقل قیمت", value: min });
   if (max) activeFilters.push({ key: "max", label: "حداکثر قیمت", value: max });
 
-  const totalProducts = categories
-    .filter((c) => !c.parentId)
-    .reduce((sum, c) => sum + c.products.length + c.children.reduce((s, ch) => s + ch.products.length, 0), 0);
+  const totalActiveProducts = await db.product.count({ where: { active: true } });
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
-      {/* مسیر */}
       <nav className="flex items-center gap-1.5 text-sm text-slate-500 mb-4">
         <Link href="/" className="hover:text-indigo-600 flex items-center gap-1">
           <HomeIcon className="w-4 h-4" /> خانه
         </Link>
         <ChevronIcon className="w-3 h-3 rotate-180" />
-        <span className="font-bold text-slate-700">محصولات</span>
+        <Link href="/products" className="font-bold text-slate-700 hover:text-indigo-600">
+          محصولات
+        </Link>
         {category && (
           <>
             <ChevronIcon className="w-3 h-3 rotate-180" />
@@ -82,50 +129,46 @@ export default async function ProductsPage({
         )}
       </nav>
 
-      {/* هدر صفحه */}
-      <div className="mb-6">
+      <div className="mb-5">
         <h1 className="text-2xl font-black text-slate-900 mb-1">
           {category ? categories.find((c) => c.slug === category)?.name : "همه محصولات"}
         </h1>
-        <p className="text-sm text-slate-500">{toFa(totalProducts)} محصول</p>
+        <p className="text-sm text-slate-500">مجموع {toFa(totalActiveProducts)} کالای فعال در فروشگاه</p>
       </div>
 
-      {/* فیلترهای فعال */}
-      <ActiveFilters
-        filters={activeFilters}
-        category={category}
-        q={q}
-        sort={sort}
-        min={min}
-        max={max}
-      />
+      <ActiveFilters filters={activeFilters} category={category} q={q} sort={sort} min={min} max={max} />
 
       <div className="flex flex-col lg:flex-row gap-6">
-        {/* فیلترهای sidebar - دسکتاپ */}
         <aside className="hidden lg:block lg:w-64 shrink-0">
           <ProductsSidebar categories={categories} category={category} q={q} min={min} max={max} />
         </aside>
 
-        {/* محصولات */}
         <div className="flex-1 min-w-0">
-          {/* نوار ابزار بالا */}
-          <div className="flex items-center justify-between mb-4 gap-3">
-            <div className="flex items-center gap-2">
-              {/* دکمه فیلتر موبایل */}
-              <MobileFilterDrawer
-                categories={categories}
-                category={category}
-                q={q}
-                min={min}
-                max={max}
-              />
+          <div className="flex flex-wrap items-center justify-between mb-4 gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <MobileFilterDrawer categories={categories} category={category} q={q} min={min} max={max} />
+              <Link
+                href={link({ inStock: inStock ? undefined : "1" })}
+                className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center border transition ${
+                  inStock ? "bg-emerald-600 text-white border-emerald-600" : "bg-white border-slate-200 text-slate-600 hover:border-indigo-400"
+                }`}
+              >
+                فقط موجودها
+              </Link>
+              <Link
+                href={link({ onSale: onSale ? undefined : "1" })}
+                className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center border transition ${
+                  onSale ? "bg-rose-600 text-white border-rose-600" : "bg-white border-slate-200 text-slate-600 hover:border-indigo-400"
+                }`}
+              >
+                تخفیف‌دارها
+              </Link>
             </div>
 
-            <div className="flex items-center gap-3">
-              {/* تغییر نمایش */}
+            <div className="flex items-center gap-2">
               <div className="hidden sm:flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white">
                 <Link
-                  href={link({ view: "grid" })}
+                  href={link({ view: undefined })}
                   className={`w-9 h-9 flex items-center justify-center transition ${
                     view === "grid" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-600"
                   }`}
@@ -144,27 +187,18 @@ export default async function ProductsPage({
                 </Link>
               </div>
 
-              {/* مرتب‌سازی - dropdown */}
-              <div className="relative group">
-                <button className="flex items-center gap-2 h-9 px-3 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-600 hover:border-indigo-400 transition">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13-6L16.5 15m0 0L12 10.5m4.5 4.5V3" />
-                  </svg>
-                  {SORTS.find((s) => s.id === sort)?.label}
-                </button>
-                <div className="absolute left-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-30 min-w-[140px]">
-                  {SORTS.map((s) => (
-                    <Link
-                      key={s.id}
-                      href={link({ sort: s.id })}
-                      className={`block px-4 py-2 text-sm transition ${
-                        sort === s.id ? "bg-indigo-50 text-indigo-700 font-bold" : "text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {s.label}
-                    </Link>
-                  ))}
-                </div>
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {SORTS.map((s) => (
+                  <Link
+                    key={s.id}
+                    href={link({ sort: s.id === "newest" ? undefined : s.id })}
+                    className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center whitespace-nowrap transition ${
+                      sort === s.id ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-indigo-400"
+                    }`}
+                  >
+                    {s.label}
+                  </Link>
+                ))}
               </div>
             </div>
           </div>
@@ -175,6 +209,8 @@ export default async function ProductsPage({
             sort={sort as "newest" | "cheap" | "expensive" | "popular"}
             min={min}
             max={max}
+            inStock={inStock}
+            onSale={onSale}
             page={sp.page}
             view={view as "grid" | "list"}
           />

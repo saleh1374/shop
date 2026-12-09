@@ -1,156 +1,202 @@
 import Link from "next/link";
-import { requireAdmin, getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
 import { toFa, toToman, formatDate } from "@/lib/format";
 import UserActions from "@/components/user-actions";
-import { UsersIcon, SearchIcon } from "@/components/icons";
+import { SearchIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+
+const PER_PAGE = 15;
 
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; role?: string }>;
+  searchParams: Promise<{ role?: string; banned?: string; q?: string; page?: string }>;
 }) {
-  await requireAdmin();
-  const me = await getSession();
+  const currentAdmin = await requireAdmin();
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim();
-  const roleFilter = sp.role === "ADMIN" ? "ADMIN" : sp.role === "USER" ? "USER" : "";
+  const role = sp.role && ["USER", "ADMIN"].includes(sp.role) ? sp.role : "ALL";
+  const banned = sp.banned ?? "ALL";
+  const q = sp.q?.trim() ?? "";
+  const page = Math.max(1, Number(sp.page) || 1);
 
-  const where = {
-    ...(q
-      ? {
-          OR: [
-            { name: { contains: q, mode: "insensitive" as const } },
-            { email: { contains: q, mode: "insensitive" as const } },
-            { phone: { contains: q, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
-    ...(roleFilter ? { role: roleFilter as "USER" | "ADMIN" } : {}),
+  const where: Record<string, unknown> = {};
+  if (role !== "ALL") where.role = role;
+  if (banned === "1") where.isBanned = true;
+  else if (banned === "0") where.isBanned = false;
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { email: { contains: q, mode: "insensitive" } },
+      { phone: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const [users, total, totalUsersCount, totalAdminsCount, bannedCount] = await Promise.all([
+    db.user.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isBanned: true,
+        googleId: true,
+        createdAt: true,
+        _count: { select: { orders: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PER_PAGE,
+      take: PER_PAGE,
+    }),
+    db.user.count({ where }),
+    db.user.count({ where: { role: "USER" } }),
+    db.user.count({ where: { role: "ADMIN" } }),
+    db.user.count({ where: { isBanned: true } }),
+  ]);
+
+  // محاسبه مجموع خرید فقط برای کاربران صفحه فعلی (بهینه و بدون بارگذاری کل دیتابیس)
+  const userIds = users.map((u) => u.id);
+  const spendGroups =
+    userIds.length > 0
+      ? await db.order.groupBy({
+          by: ["userId"],
+          where: { userId: { in: userIds }, status: { in: ["PAID", "SHIPPED", "DELIVERED"] } },
+          _sum: { total: true },
+        })
+      : [];
+  const spendMap = new Map(spendGroups.map((g) => [g.userId, g._sum.total ?? 0]));
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+
+  const buildUrl = (overrides: { role?: string; banned?: string; q?: string; page?: number }) => {
+    const params = new URLSearchParams();
+    const r = overrides.role ?? role;
+    const b = overrides.banned ?? banned;
+    const query = overrides.q ?? q;
+    const p = overrides.page ?? 1;
+    if (r !== "ALL") params.set("role", r);
+    if (b !== "ALL") params.set("banned", b);
+    if (query) params.set("q", query);
+    if (p > 1) params.set("page", String(p));
+    const qs = params.toString();
+    return qs ? `/admin/users?${qs}` : "/admin/users";
   };
 
-  const users = await db.user.findMany({
-    where,
-    include: {
-      _count: { select: { orders: true } },
-      orders: { where: { status: { not: "CANCELLED" } }, select: { total: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const mkHref = (r: string) =>
-    `/admin/users?${new URLSearchParams({ ...(r ? { role: r } : {}), ...(q ? { q } : {}) }).toString()}`;
-
   return (
-    <div>
-      <h1 className="text-2xl font-black text-slate-800 mb-5 flex items-center gap-2">
-        <UsersIcon className="w-7 h-7 text-indigo-600" /> کاربران ({toFa(users.length)})
-      </h1>
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-xl font-black text-slate-900">مدیریت کاربران ({toFa(total)})</h1>
+        <p className="text-xs text-slate-500 mt-0.5">مشاهده سابقه خرید، ویرایش مشخصات، تغییر نقش و مسدودسازی</p>
+      </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {[
-            { key: "", label: "همه" },
-            { key: "USER", label: "کاربران" },
-            { key: "ADMIN", label: "مدیران" },
-          ].map((t) => {
-            const active = (t.key === "" && !roleFilter) || t.key === roleFilter;
-            return (
-              <Link
-                key={t.key || "all"}
-                href={mkHref(t.key)}
-                className={`px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition ${
-                  active ? "bg-indigo-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                {t.label}
-              </Link>
-            );
-          })}
-        </div>
-        <form className="flex gap-2 sm:mr-auto">
+      <div className="flex flex-wrap gap-2">
+        {[
+          { label: `همه (${toFa(totalUsersCount + totalAdminsCount)})`, href: buildUrl({ role: "ALL", banned: "ALL" }), active: role === "ALL" && banned === "ALL" },
+          { label: `مشتریان (${toFa(totalUsersCount)})`, href: buildUrl({ role: "USER", banned: "ALL" }), active: role === "USER" && banned === "ALL" },
+          { label: `مدیران (${toFa(totalAdminsCount)})`, href: buildUrl({ role: "ADMIN", banned: "ALL" }), active: role === "ADMIN" },
+          { label: `مسدودشده (${toFa(bannedCount)})`, href: buildUrl({ role: "ALL", banned: "1" }), active: banned === "1" },
+        ].map((t) => (
+          <Link
+            key={t.label}
+            href={t.href}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              t.active ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+
+      <form action="/admin/users" method="get" className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
+        {role !== "ALL" && <input type="hidden" name="role" value={role} />}
+        {banned !== "ALL" && <input type="hidden" name="banned" value={banned} />}
+        <div className="relative flex-1 min-w-[200px]">
           <input
             name="q"
             defaultValue={q}
-            placeholder="جستجوی نام، ایمیل یا موبایل..."
-            className="h-10 w-full sm:w-64 rounded-xl border border-slate-200 px-3 text-sm bg-white"
+            placeholder="جستجو نام، ایمیل یا موبایل..."
+            className="w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 text-xs"
           />
-          <button
-            type="submit"
-            className="h-10 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold hover:bg-slate-700 transition shrink-0"
-            aria-label="جستجو"
-          >
-            <SearchIcon className="w-4 h-4" />
-          </button>
-        </form>
-      </div>
+          <SearchIcon className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+        </div>
+        <button type="submit" className="h-10 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold">
+          جستجو
+        </button>
+      </form>
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
+      <div className="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+        <table className="w-full text-xs">
           <thead>
-            <tr className="bg-slate-50 text-slate-500 text-xs">
-              <th className="text-right p-4 font-bold">کاربر</th>
-              <th className="text-right p-4 font-bold hidden md:table-cell">موبایل</th>
-              <th className="text-right p-4 font-bold">نقش</th>
-              <th className="text-right p-4 font-bold hidden sm:table-cell">عضویت</th>
-              <th className="text-right p-4 font-bold hidden sm:table-cell">سفارش‌ها</th>
-              <th className="text-right p-4 font-bold hidden lg:table-cell">مجموع خرید</th>
-              <th className="p-4"></th>
+            <tr className="border-b border-slate-100 bg-slate-50 text-slate-500">
+              <th className="p-3.5 text-right">کاربر</th>
+              <th className="p-3.5 text-center">نقش / وضعیت</th>
+              <th className="p-3.5 text-center">سفارش‌ها</th>
+              <th className="p-3.5 text-right">جمع خرید</th>
+              <th className="p-3.5 text-right">عضویت</th>
+              <th className="p-3.5 text-left">عملیات</th>
             </tr>
           </thead>
-          <tbody>
-            {users.map((u) => {
-              const totalSpent = u.orders.reduce((s, o) => s + o.total, 0);
-              const isMe = u.id === me?.id;
-              return (
-                <tr key={u.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black text-sm shrink-0">
-                        {u.name.charAt(0)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-800 truncate">
-                          {u.name}
-                          {isMe && <span className="mr-1.5 text-[10px] text-indigo-500 font-bold">(من)</span>}
-                        </div>
-                        <div className="text-xs text-slate-400 truncate" dir="ltr">{u.email}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 text-slate-500 hidden md:table-cell" dir="ltr">{u.phone ?? "—"}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                        u.role === "ADMIN" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {u.role === "ADMIN" ? "مدیر" : "کاربر"}
+          <tbody className="divide-y divide-slate-100">
+            {users.map((u) => (
+              <tr key={u.id} className="hover:bg-slate-50/70">
+                <td className="p-3.5 whitespace-nowrap">
+                  <Link href={`/admin/users/${u.id}`} className="font-bold text-slate-900 hover:text-indigo-600">
+                    {u.name}
+                  </Link>
+                  <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5" dir="ltr">
+                    <span>{u.email}</span>
+                    {u.phone && <span>• {u.phone}</span>}
+                  </div>
+                </td>
+                <td className="p-3.5 text-center whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${u.role === "ADMIN" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>
+                      {u.role === "ADMIN" ? "ادمین" : "کاربر"}
                     </span>
-                  </td>
-                  <td className="p-4 text-slate-500 hidden sm:table-cell">{formatDate(u.createdAt)}</td>
-                  <td className="p-4 font-bold text-slate-700 hidden sm:table-cell">{toFa(u._count.orders)}</td>
-                  <td className="p-4 font-extrabold text-indigo-700 hidden lg:table-cell">
-                    {toToman(totalSpent)}
-                  </td>
-                  <td className="p-4">
-                    {isMe ? (
-                      <span className="text-[11px] text-slate-400">شما</span>
-                    ) : (
-                      <UserActions userId={u.id} role={u.role} />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+                    {u.googleId && <span className="px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">Google</span>}
+                    {u.isBanned && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">مسدود</span>}
+                  </div>
+                </td>
+                <td className="p-3.5 text-center font-bold">{toFa(u._count.orders)}</td>
+                <td className="p-3.5 font-bold text-emerald-700 whitespace-nowrap">{toToman(spendMap.get(u.id) ?? 0)}</td>
+                <td className="p-3.5 text-slate-500 whitespace-nowrap">{formatDate(u.createdAt)}</td>
+                <td className="p-3.5 text-left whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5">
+                    <Link
+                      href={`/admin/users/${u.id}`}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800"
+                    >
+                      پرونده
+                    </Link>
+                    <UserActions userId={u.id} role={u.role} isBanned={u.isBanned} isSelf={u.id === currentAdmin.id} />
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        {users.length === 0 && (
-          <div className="text-center text-slate-400 text-sm py-12">کاربری یافت نشد</div>
-        )}
       </div>
+
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          {page > 1 && (
+            <Link href={buildUrl({ page: page - 1 })} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              قبلی
+            </Link>
+          )}
+          <span className="text-xs font-bold text-slate-500 px-2">
+            صفحه {toFa(page)} از {toFa(pages)}
+          </span>
+          {page < pages && (
+            <Link href={buildUrl({ page: page + 1 })} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              بعدی
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

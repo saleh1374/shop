@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Header from "@/components/header";
 import Footer from "@/components/footer";
+import LayoutChrome from "@/components/layout-chrome";
 import { ToastProvider } from "@/components/toast-provider";
-import { getSettings, setting } from "@/lib/settings";
+import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -14,7 +15,7 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
-  const baseUrl = setting(s, "store_url", "http://localhost:3000");
+  const baseUrl = getSafeBaseUrl(s);
   return {
     title: {
       default: setting(s, "store_name", "فروشگاه"),
@@ -35,9 +36,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fa" dir="rtl">
       <body className="min-h-screen flex flex-col">
         <ToastProvider>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <LayoutChrome header={<Header />} footer={<Footer />}>
+            {children}
+          </LayoutChrome>
         </ToastProvider>
       </body>
     </html>

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { toFa, toToman, formatDateTime, orderStatusLabel } from "@/lib/format";
 import { CheckIcon, TruckIcon, XIcon } from "@/components/icons";
 
@@ -8,9 +10,10 @@ export const dynamic = "force-dynamic";
 export default async function PaymentResultPage({
   searchParams,
 }: {
-  searchParams: Promise<{ order?: string; status?: string }>;
+  searchParams: Promise<{ order?: string }>;
 }) {
-  const { order: orderNumber, status } = await searchParams;
+  const { order: orderNumber } = await searchParams;
+  const user = await requireUser("/account/orders");
 
   const order = orderNumber
     ? await db.order.findUnique({
@@ -35,44 +38,44 @@ export default async function PaymentResultPage({
     );
   }
 
-  const paid = status === "success";
-  const cod = status === "cod";
-  const ok = paid || cod;
+  if (order.userId !== user.id && user.role !== "ADMIN") notFound();
 
+  const isCod = order.paymentGateway === "cod";
+  const isConfirmed = ["PAID", "SHIPPED", "DELIVERED"].includes(order.status);
   const st = orderStatusLabel(order.status);
 
   return (
     <div className="max-w-lg mx-auto px-4 py-16">
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
         <div
           className={`p-8 text-center text-white ${
-            ok ? "bg-gradient-to-l from-emerald-600 to-teal-600" : "bg-gradient-to-l from-red-500 to-rose-600"
+            isConfirmed ? "bg-gradient-to-l from-emerald-600 to-teal-600" : "bg-gradient-to-l from-amber-500 to-orange-600"
           }`}
         >
           <span className="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center mb-4">
-            {ok ? <CheckIcon className="w-9 h-9" /> : <XIcon className="w-9 h-9" />}
+            {isConfirmed ? <CheckIcon className="w-9 h-9" /> : <XIcon className="w-9 h-9" />}
           </span>
           <h1 className="text-2xl font-black">
-            {paid
-              ? "پرداخت با موفقیت انجام شد"
-              : cod
-                ? "سفارش شما ثبت شد"
-                : "پرداخت ناموفق بود"}
+            {isConfirmed
+              ? isCod
+                ? "سفارش شما با موفقیت ثبت شد"
+                : "پرداخت با موفقیت انجام شد"
+              : order.status === "CANCELLED"
+              ? "سفارش لغو شده است"
+              : "سفارش هنوز پرداخت نشده است"}
           </h1>
-          <p className="text-sm text-white/80 mt-2">
-            شماره سفارش: {toFa(order.orderNumber)}
-          </p>
+          <p className="text-sm text-white/85 mt-2">شماره سفارش: #{toFa(order.orderNumber)}</p>
         </div>
 
         <div className="p-6 space-y-3 text-sm">
-          {cod && (
+          {isCod && isConfirmed && (
             <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-xs leading-6">
               روش پرداخت شما «پرداخت در محل» است؛ مبلغ را هنگام تحویل سفارش بپردازید.
             </div>
           )}
-          {paid && (
+          {!isCod && isConfirmed && order.paymentRef && (
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3 text-xs leading-6">
-              کد پیگیری پرداخت: {order.paymentRef ?? "-"}
+              کد پیگیری پرداخت: <strong className="font-mono" dir="ltr">{order.paymentRef}</strong>
             </div>
           )}
           <div className="flex items-center justify-between py-2 border-b border-slate-100">
@@ -96,14 +99,14 @@ export default async function PaymentResultPage({
 
           <div className="flex gap-3 pt-4">
             <Link
-              href="/account/orders"
-              className="flex-1 h-11 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 transition"
+              href={`/account/orders/${order.id}`}
+              className="flex-1 h-11 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 transition text-sm"
             >
-              <TruckIcon className="w-5 h-5" /> پیگیری سفارش
+              <TruckIcon className="w-5 h-5" /> جزئیات و پیگیری
             </Link>
             <Link
               href="/products"
-              className="flex-1 h-11 rounded-xl border border-slate-200 text-slate-700 font-bold flex items-center justify-center hover:border-indigo-400 transition"
+              className="flex-1 h-11 rounded-xl border border-slate-200 text-slate-700 font-bold flex items-center justify-center hover:border-indigo-400 transition text-sm"
             >
               ادامه خرید
             </Link>

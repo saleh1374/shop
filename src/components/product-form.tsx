@@ -1,197 +1,415 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { saveProduct } from "@/app/admin/actions";
-import { UploadIcon, XIcon } from "@/components/icons";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { saveProduct, type ProductSpecInput } from "@/app/admin/actions";
+import { useToast } from "@/components/toast-provider";
+import { UploadIcon, TrashIcon, PlusIcon } from "@/components/icons";
+
+type CategoryOption = { id: string; name: string; parentName?: string | null };
+type InitialImage = { url: string; alt?: string | null };
 
 export default function ProductForm({
-  product,
   categories,
+  initial,
 }: {
-  product?: {
+  categories: CategoryOption[];
+  initial?: {
     id: string;
     name: string;
     slug: string;
+    sku: string | null;
+    brand: string | null;
     description: string | null;
+    specs: ProductSpecInput[];
     price: number;
     salePrice: number | null;
     stock: number;
+    lowStockThreshold: number;
     categoryId: string | null;
     featured: boolean;
     active: boolean;
-    images: { url: string }[];
+    images: InitialImage[];
   };
-  categories: { id: string; name: string; parentId: string | null }[];
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-  const [images, setImages] = useState<string[]>(product?.images.map((i) => i.url) ?? []);
+  const { toast } = useToast();
+  const [images, setImages] = useState<{ url: string; alt: string }[]>(
+    initial?.images.map((i) => ({ url: i.url, alt: i.alt ?? "" })) ?? []
+  );
+  const [specs, setSpecs] = useState<ProductSpecInput[]>(
+    initial?.specs && initial.specs.length > 0 ? initial.specs : [{ label: "", value: "" }]
+  );
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
 
-  const cats = categories.filter((c) => !c.parentId);
-  const children = categories.filter((c) => c.parentId);
-
-  function upload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
     setUploading(true);
-    const tasks = Array.from(files).map(async (file) => {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.url) setImages((prev) => [...prev, data.url]);
-      else setError(data.error ?? "خطا در آپلود");
-    });
-    Promise.all(tasks).finally(() => setUploading(false));
-  }
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("folder", "products");
+        const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          toast(data.error ?? "خطا در آپلود تصویر", "error");
+        } else if (data.url) {
+          setImages((prev) => [...prev, { url: data.url, alt: "" }]);
+        }
+      }
+      toast("تصویر با موفقیت آپلود شد", "success");
+    } catch {
+      toast("خطا در آپلود تصویر", "error");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  const moveImage = (idx: number, dir: -1 | 1) => {
+    setImages((prev) => {
+      const nextIdx = idx + dir;
+      if (nextIdx < 0 || nextIdx >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+      return copy;
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
-    const form = new FormData(e.currentTarget);
-    const name = String(form.get("name") ?? "");
-    const price = Number(form.get("price") ?? 0);
-    const stock = Number(form.get("stock") ?? 0);
+    const fd = new FormData(e.currentTarget);
 
-    if (!name.trim()) return setError("نام محصول را وارد کنید");
-    if (!price || price <= 0) return setError("قیمت معتبر وارد کنید");
-
-    startTransition(async () => {
+    start(async () => {
       const res = await saveProduct({
-        id: product?.id,
-        name,
-        slug: product?.slug,
-        description: String(form.get("description") ?? ""),
-        price,
-        salePrice: String(form.get("salePrice") ?? ""),
-        stock,
-        categoryId: String(form.get("categoryId") ?? ""),
-        featured: form.get("featured") === "on",
-        active: form.get("active") !== "off",
+        id: initial?.id,
+        name: String(fd.get("name") ?? ""),
+        slug: String(fd.get("slug") ?? ""),
+        sku: String(fd.get("sku") ?? ""),
+        brand: String(fd.get("brand") ?? ""),
+        description: String(fd.get("description") ?? ""),
+        specs,
+        price: Number(fd.get("price") ?? 0),
+        salePrice: String(fd.get("salePrice") ?? ""),
+        stock: Number(fd.get("stock") ?? 0),
+        lowStockThreshold: Number(fd.get("lowStockThreshold") ?? 3),
+        categoryId: String(fd.get("categoryId") ?? ""),
+        featured: fd.get("featured") === "on",
+        active: fd.get("active") === "on",
         images,
       });
-      if (res.error) setError(res.error);
-      else router.push("/admin/products");
-    });
-  }
 
-  const inputCls = "w-full h-11 rounded-xl border border-slate-200 px-3 text-sm";
-  const labelCls = "block text-xs font-bold text-slate-600 mb-1.5";
+      if (res?.error) {
+        setError(res.error);
+        toast(res.error, "error");
+        return;
+      }
+
+      toast(initial ? "محصول با موفقیت ویرایش شد" : "محصول جدید ایجاد شد", "success");
+      router.push("/admin/products");
+      router.refresh();
+    });
+  };
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-          <h2 className="font-black text-slate-800">اطلاعات پایه</h2>
-          <div>
-            <label className={labelCls}>نام محصول *</label>
-            <input name="name" defaultValue={product?.name} required className={inputCls} />
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-2xl p-4">
+          {error}
+        </div>
+      )}
+
+      {/* اطلاعات پایه */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <h2 className="font-black text-slate-900 text-base">اطلاعات اصلی محصول</h2>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">نام محصول *</label>
+            <input
+              name="name"
+              required
+              defaultValue={initial?.name ?? ""}
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm"
+            />
           </div>
+
           <div>
-            <label className={labelCls}>توضیحات</label>
-            <textarea
-              name="description"
-              rows={5}
-              defaultValue={product?.description ?? ""}
-              className={`${inputCls} h-auto py-2.5 resize-none`}
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">نامک (Slug - اختیاری)</label>
+            <input
+              name="slug"
+              dir="ltr"
+              defaultValue={initial?.slug ?? ""}
+              placeholder="خودکار از نام ساخته می‌شود"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">دسته‌بندی</label>
+            <select
+              name="categoryId"
+              defaultValue={initial?.categoryId ?? ""}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm bg-white"
+            >
+              <option value="">بدون دسته‌بندی</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.parentName ? `${c.parentName} ← ${c.name}` : c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">برند</label>
+            <input
+              name="brand"
+              defaultValue={initial?.brand ?? ""}
+              placeholder="مثلاً: سامسونگ، اپل، سونی"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">کد کالا (SKU)</label>
+            <input
+              name="sku"
+              dir="ltr"
+              defaultValue={initial?.sku ?? ""}
+              placeholder="SHP-1001"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left font-mono"
             />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-          <h2 className="font-black text-slate-800">قیمت و موجودی</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className={labelCls}>قیمت (تومان) *</label>
-              <input name="price" type="number" min="0" required defaultValue={product?.price} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>قیمت با تخفیف</label>
-              <input name="salePrice" type="number" min="0" defaultValue={product?.salePrice ?? ""} className={inputCls} placeholder="اختیاری" />
-            </div>
-            <div>
-              <label className={labelCls}>موجودی *</label>
-              <input name="stock" type="number" min="0" required defaultValue={product?.stock ?? 0} className={inputCls} />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5">
-          <h2 className="font-black text-slate-800 mb-3">دسته‌بندی</h2>
-          <div>
-            <label className={labelCls}>دسته</label>
-            <select name="categoryId" defaultValue={product?.categoryId ?? ""} className={inputCls}>
-              <option value="">بدون دسته</option>
-              {cats.map((c) => (
-                <optgroup key={c.id} label={c.name}>
-                  <option value={c.id}>{c.name}</option>
-                  {children.filter((ch) => ch.parentId === c.id).map((ch) => (
-                    <option key={ch.id} value={ch.id}>{ch.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-          <h2 className="font-black text-slate-800">وضعیت</h2>
-          <div className="flex gap-6">
-            <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
-              <input type="checkbox" name="featured" defaultChecked={product?.featured} className="w-4 h-4 accent-indigo-600" />
-              محصول ویژه
-            </label>
-            <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
-              <input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="w-4 h-4 accent-indigo-600" />
-              فعال (نمایش در سایت)
-            </label>
-          </div>
+        <div>
+          <label className="block text-xs font-bold text-slate-600 mb-1.5">توضیحات کامل</label>
+          <textarea
+            name="description"
+            rows={4}
+            defaultValue={initial?.description ?? ""}
+            className="w-full rounded-xl border border-slate-200 p-3.5 text-sm leading-7"
+          />
         </div>
       </div>
 
-      <div className="space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5">
-          <h2 className="font-black text-slate-800 mb-3">گالری تصاویر</h2>
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            {images.map((url, i) => (
-              <div key={url + i} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 group">
-                <Image src={url} alt={`تصویر ${i + 1}`} fill sizes="120px" className="object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="absolute top-1 left-1 w-6 h-6 rounded-lg bg-red-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
-                >
-                  <XIcon className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+      {/* قیمت و موجودی */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <h2 className="font-black text-slate-900 text-base">قیمت‌گذاری و موجودی</h2>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">قیمت اصلی (تومان) *</label>
+            <input
+              name="price"
+              type="number"
+              required
+              min={1}
+              dir="ltr"
+              defaultValue={initial?.price ?? ""}
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left"
+            />
           </div>
-          <label
-            className={`w-full h-24 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/50 transition text-slate-500 ${
-              uploading ? "opacity-50 pointer-events-none" : ""
-            }`}
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">قیمت با تخفیف (تومان)</label>
+            <input
+              name="salePrice"
+              type="number"
+              min={1}
+              dir="ltr"
+              defaultValue={initial?.salePrice ?? ""}
+              placeholder="اختیاری"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">موجودی انبار *</label>
+            <input
+              name="stock"
+              type="number"
+              required
+              min={0}
+              dir="ltr"
+              defaultValue={initial?.stock ?? 0}
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">آستانه هشدار موجودی</label>
+            <input
+              name="lowStockThreshold"
+              type="number"
+              min={0}
+              dir="ltr"
+              defaultValue={initial?.lowStockThreshold ?? 3}
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-6 pt-2">
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              name="active"
+              defaultChecked={initial ? initial.active : true}
+              className="w-4 h-4 rounded accent-indigo-600"
+            />
+            محصول فعال (نمایش در فروشگاه)
+          </label>
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              name="featured"
+              defaultChecked={initial?.featured ?? false}
+              className="w-4 h-4 rounded accent-indigo-600"
+            />
+            نمایش در محصولات ویژه صفحه اصلی
+          </label>
+        </div>
+      </div>
+
+      {/* مشخصات فنی */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-black text-slate-900 text-base">مشخصات فنی (جدول ویژگی‌ها)</h2>
+          <button
+            type="button"
+            onClick={() => setSpecs((prev) => [...prev, { label: "", value: "" }])}
+            className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg"
           >
-            <UploadIcon className="w-6 h-6" />
-            <span className="text-xs font-bold">{uploading ? "در حال آپلود..." : "انتخاب تصویر (چندتایی)"}</span>
-            <span className="text-[10px] text-slate-400">jpg, png, webp — حداکثر ۵MB</span>
-            <input type="file" accept="image/*" multiple onChange={upload} className="hidden" />
+            <PlusIcon className="w-4 h-4" />
+            افزودن ردیف
+          </button>
+        </div>
+        <div className="space-y-2.5">
+          {specs.map((sp, idx) => (
+            <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+              <input
+                value={sp.label}
+                onChange={(e) =>
+                  setSpecs((prev) => prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))
+                }
+                placeholder="عنوان ویژگی (مثلاً: حافظه داخلی)"
+                className="col-span-5 h-10 px-3 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                value={sp.value}
+                onChange={(e) =>
+                  setSpecs((prev) => prev.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
+                }
+                placeholder="مقدار (مثلاً: 256 گیگابایت)"
+                className="col-span-6 h-10 px-3 rounded-xl border border-slate-200 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setSpecs((prev) => prev.filter((_, i) => i !== idx))}
+                className="col-span-1 h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50"
+                title="حذف ردیف"
+              >
+                <TrashIcon className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* گالری تصاویر */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-black text-slate-900 text-base">تصاویر محصول</h2>
+            <p className="text-xs text-slate-500 mt-0.5">اولین تصویر به عنوان تصویر شاخص نمایش داده می‌شود</p>
+          </div>
+          <label className="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer transition">
+            <UploadIcon className="w-4 h-4" />
+            {uploading ? "در حال آپلود..." : "آپلود تصویر"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              onChange={handleUpload}
+              disabled={uploading}
+              className="hidden"
+            />
           </label>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm font-bold">{error}</div>
+        {images.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+            {images.map((img, idx) => (
+              <div key={`${img.url}-${idx}`} className="border border-slate-200 rounded-2xl p-2 space-y-2 bg-slate-50">
+                <div className="relative aspect-square rounded-xl overflow-hidden bg-white">
+                  <Image src={img.url} alt={img.alt || "تصویر محصول"} fill className="object-cover" sizes="200px" />
+                  {idx === 0 && (
+                    <span className="absolute top-2 right-2 bg-indigo-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                      شاخص
+                    </span>
+                  )}
+                </div>
+                <input
+                  value={img.alt}
+                  onChange={(e) =>
+                    setImages((prev) => prev.map((x, i) => (i === idx ? { ...x, alt: e.target.value } : x)))
+                  }
+                  placeholder="متن جایگزین (Alt)"
+                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
+                />
+                <div className="flex items-center justify-between gap-1">
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveImage(idx, -1)}
+                      className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold disabled:opacity-40"
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === images.length - 1}
+                      onClick={() => moveImage(idx, 1)}
+                      className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold disabled:opacity-40"
+                    >
+                      ←
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                    className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                    title="حذف تصویر"
+                  >
+                    <TrashIcon className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
+      </div>
 
+      <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="px-5 py-3 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50"
+        >
+          انصراف
+        </button>
         <button
           type="submit"
-          disabled={pending}
-          className="w-full h-12 rounded-xl bg-indigo-600 text-white font-extrabold hover:bg-indigo-700 transition disabled:opacity-60"
+          disabled={pending || uploading}
+          className="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold transition"
         >
-          {pending ? "در حال ذخیره..." : product ? "ذخیره تغییرات" : "ایجاد محصول"}
+          {pending ? "در حال ذخیره..." : initial ? "ذخیره تغییرات" : "ایجاد محصول"}
         </button>
       </div>
     </form>

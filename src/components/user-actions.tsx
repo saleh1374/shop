@@ -2,71 +2,122 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { updateUserRole, deleteUser } from "@/app/admin/actions";
-import { TrashIcon, RefreshIcon, ShieldIcon, UserIcon } from "@/components/icons";
+import { updateUserRole, deleteUser, toggleUserBan } from "@/app/admin/actions";
+import { useToast } from "@/components/toast-provider";
+import { BanIcon, TrashIcon, ShieldIcon } from "@/components/icons";
 
 export default function UserActions({
   userId,
   role,
+  isBanned,
+  isSelf,
 }: {
   userId: string;
-  role: "USER" | "ADMIN";
+  role: string;
+  isBanned: boolean;
+  isSelf: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
+  const { toast } = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pending, start] = useTransition();
 
-  function toggleRole() {
-    const next = role === "ADMIN" ? "USER" : "ADMIN";
-    const msg =
-      next === "ADMIN"
-        ? "با تغییر نقش به ادمین، این کاربر به پنل مدیریت دسترسی کامل خواهد داشت. ادامه می‌دهید؟"
-        : "با تغییر نقش به کاربر، دسترسی مدیریت این کاربر حذف می‌شود. ادامه می‌دهید؟";
-    if (!confirm(msg)) return;
-    setError("");
-    startTransition(async () => {
-      const res = await updateUserRole(userId, next);
-      if (res?.error) setError(res.error);
-      else router.refresh();
-    });
+  if (isSelf) {
+    return <span className="text-[11px] text-slate-400 font-bold">حساب فعلی شما</span>;
   }
 
-  function remove() {
-    if (!confirm("آیا از حذف این کاربر مطمئن هستید؟ سفارش‌ها و نظرات او نیز حذف می‌شوند.")) return;
-    setError("");
-    startTransition(async () => {
+  const handleRole = () => {
+    const nextRole = role === "ADMIN" ? "USER" : "ADMIN";
+    start(async () => {
+      const res = await updateUserRole(userId, nextRole);
+      if (res?.error) toast(res.error, "error");
+      else {
+        toast(nextRole === "ADMIN" ? "کاربر به ادمین ارتقا یافت" : "نقش ادمین برداشته شد", "success");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleBan = () => {
+    start(async () => {
+      const res = await toggleUserBan(userId, !isBanned);
+      if (res?.error) toast(res.error, "error");
+      else {
+        toast(!isBanned ? "کاربر مسدود شد" : "مسدودیت کاربر برداشته شد", "info");
+        router.refresh();
+      }
+    });
+  };
+
+  const handleDelete = () => {
+    start(async () => {
       const res = await deleteUser(userId);
-      if (res?.error) setError(res.error);
-      else router.refresh();
+      if (res?.error) toast(res.error, "error");
+      else {
+        toast("حساب کاربری حذف شد (سوابق سفارش‌ها حفظ می‌شوند)", "info");
+        router.refresh();
+      }
+      setConfirmDelete(false);
     });
-  }
+  };
 
   return (
-    <div className="flex items-center gap-1 justify-end">
+    <div className="inline-flex flex-wrap items-center gap-1.5">
       <button
         type="button"
-        onClick={toggleRole}
         disabled={pending}
-        title={role === "ADMIN" ? "تبدیل به کاربر" : "تبدیل به ادمین"}
-        className={`w-8 h-8 rounded-lg flex items-center justify-center transition disabled:opacity-50 ${
-          role === "ADMIN"
-            ? "text-indigo-600 hover:bg-indigo-50"
-            : "text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
-        }`}
+        onClick={handleRole}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
-        {role === "ADMIN" ? <ShieldIcon className="w-4 h-4" /> : <UserIcon className="w-4 h-4" />}
+        <ShieldIcon className="w-3.5 h-3.5" />
+        {role === "ADMIN" ? "تنزل به کاربر" : "ارتقا به ادمین"}
       </button>
-      <button
-        type="button"
-        onClick={remove}
-        disabled={pending}
-        title="حذف کاربر"
-        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50"
-      >
-        <TrashIcon className="w-4 h-4" />
-      </button>
-      {pending && <RefreshIcon className="w-4 h-4 text-slate-400 animate-spin" />}
-      {error && <span className="text-[11px] text-red-600 font-bold">{error}</span>}
+
+      {role !== "ADMIN" && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={handleBan}
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold disabled:opacity-50 ${
+            isBanned
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+              : "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+          }`}
+        >
+          <BanIcon className="w-3.5 h-3.5" />
+          {isBanned ? "رفع مسدودیت" : "مسدودسازی"}
+        </button>
+      )}
+
+      {role !== "ADMIN" &&
+        (confirmDelete ? (
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={handleDelete}
+              className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-bold"
+            >
+              تأیید حذف
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              className="px-2 py-1.5 rounded-lg border border-slate-200 text-[11px]"
+            >
+              انصراف
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            title="حذف حساب (سفارش‌ها حفظ می‌شوند)"
+            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
+          >
+            <TrashIcon className="w-4 h-4" />
+          </button>
+        ))}
     </div>
   );
 }

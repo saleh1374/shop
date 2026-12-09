@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { toFa } from "@/lib/format";
 import ProductCard from "@/components/product-card";
 import { ChevronIcon } from "@/components/icons";
@@ -12,6 +13,8 @@ export async function ProductsGrid({
   sort,
   min,
   max,
+  inStock = false,
+  onSale = false,
   page,
   view = "grid",
 }: {
@@ -20,13 +23,17 @@ export async function ProductsGrid({
   sort?: SortKey;
   min?: string;
   max?: string;
+  inStock?: boolean;
+  onSale?: boolean;
   page?: string;
   view?: string;
 }) {
   const perPage = 12;
   const currentPage = Math.max(1, Number(page) || 1);
-  const minPrice = min ? Number(min) : undefined;
-  const maxPrice = max ? Number(max) : undefined;
+  const minRaw = min ? Number(min) : NaN;
+  const maxRaw = max ? Number(max) : NaN;
+  const minPrice = Number.isFinite(minRaw) && minRaw >= 0 ? minRaw : undefined;
+  const maxPrice = Number.isFinite(maxRaw) && maxRaw >= 0 ? maxRaw : undefined;
 
   const categoryObj = category
     ? await db.category.findUnique({ where: { slug: category }, include: { parent: true } })
@@ -38,8 +45,16 @@ export async function ProductsGrid({
   const where: Record<string, unknown> = {
     active: true,
     ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
+    ...(inStock ? { stock: { gt: 0 } } : {}),
+    ...(onSale ? { salePrice: { not: null } } : {}),
     ...(q
-      ? { name: { contains: q, mode: "insensitive" as const } }
+      ? {
+          OR: [
+            { name: { contains: q, mode: "insensitive" as const } },
+            { brand: { contains: q, mode: "insensitive" as const } },
+            { description: { contains: q, mode: "insensitive" as const } },
+          ],
+        }
       : {}),
     ...(minPrice !== undefined || maxPrice !== undefined
       ? {
@@ -55,12 +70,13 @@ export async function ProductsGrid({
     sort === "cheap"
       ? { price: "asc" as const }
       : sort === "expensive"
-        ? { price: "desc" as const }
-        : sort === "popular"
-          ? { views: "desc" as const }
-          : { createdAt: "desc" as const };
+      ? { price: "desc" as const }
+      : sort === "popular"
+      ? { views: "desc" as const }
+      : { createdAt: "desc" as const };
 
-  const [total, rawProducts] = await Promise.all([
+  const session = await getSession();
+  const [total, rawProducts, wishedRows] = await Promise.all([
     db.product.count({ where }),
     db.product.findMany({
       where,
@@ -72,8 +88,12 @@ export async function ProductsGrid({
       skip: (currentPage - 1) * perPage,
       take: perPage,
     }),
+    session
+      ? db.wishlistItem.findMany({ where: { userId: session.id }, select: { productId: true } })
+      : Promise.resolve([]),
   ]);
 
+  const wishedSet = new Set(wishedRows.map((w) => w.productId));
   const products = rawProducts.map((p) => ({
     ...p,
     _avg: { rating: p.reviews.length > 0 ? p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length : null },
@@ -86,9 +106,11 @@ export async function ProductsGrid({
     const p = new URLSearchParams();
     if (category) p.set("category", category);
     if (q) p.set("q", q);
-    if (sort) p.set("sort", sort);
+    if (sort && sort !== "newest") p.set("sort", sort);
     if (min) p.set("min", min);
     if (max) p.set("max", max);
+    if (inStock) p.set("inStock", "1");
+    if (onSale) p.set("onSale", "1");
     if (view && view !== "grid") p.set("view", view);
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     return p.toString();
@@ -96,40 +118,22 @@ export async function ProductsGrid({
 
   return (
     <div>
-      {categoryObj && (
-        <div className="mb-4 text-sm text-slate-500">
-          <Link href="/products" className="hover:text-indigo-600">همه محصولات</Link>
-          {categoryObj.parent && (
-            <>
-              <span className="mx-1">/</span>
-              <Link href={`/products?category=${categoryObj.parent.slug}`} className="hover:text-indigo-600">
-                {categoryObj.parent.name}
-              </Link>
-            </>
-          )}
-          <span className="mx-1">/</span>
-          <span className="text-slate-700 font-bold">{categoryObj.name}</span>
-        </div>
-      )}
-
-      <div className="text-sm text-slate-500 mb-4">
-        {toFa(total)} محصول یافت شد
-      </div>
+      <div className="text-sm text-slate-500 mb-4">{toFa(total)} محصول یافت شد</div>
 
       {products.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
-          محصولی مطابق جستجوی شما یافت نشد
+          محصولی مطابق فیلترهای انتخابی شما یافت نشد.
         </div>
       ) : view === "list" ? (
         <div className="space-y-3">
           {products.map((p) => (
-            <ProductCard key={p.id} product={p} viewMode="list" />
+            <ProductCard key={p.id} product={p} viewMode="list" initialWished={wishedSet.has(p.id)} />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {products.map((p) => (
-            <ProductCard key={p.id} product={p} viewMode="grid" />
+            <ProductCard key={p.id} product={p} viewMode="grid" initialWished={wishedSet.has(p.id)} />
           ))}
         </div>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IRAN_PROVINCES } from "@/lib/iran";
 
 const selectCls =
@@ -21,6 +21,14 @@ export default function ProvinceCityFields({
 }) {
   const [prov, setProv] = useState(province);
   const [c, setC] = useState(city);
+
+  useEffect(() => {
+    setProv(province);
+  }, [province]);
+
+  useEffect(() => {
+    setC(city);
+  }, [city]);
 
   const entry = IRAN_PROVINCES.find((p) => p.name === prov);
   const cities = entry ? entry.cities : [];
@@ -63,9 +71,9 @@ export default function ProvinceCityFields({
           }}
         >
           <option value="">انتخاب شهر...</option>
-          {cityOptions.map((city) => (
-            <option key={city} value={city}>
-              {city}
+          {cityOptions.map((cityItem) => (
+            <option key={cityItem} value={cityItem}>
+              {cityItem}
             </option>
           ))}
         </select>

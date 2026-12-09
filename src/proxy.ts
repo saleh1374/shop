@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 const PUBLIC_ACCOUNT = ["/account/login", "/account/register", "/account/reset-password"];
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const session = request.cookies.get("session")?.value;
 
   // صفحات عمومی حساب کاربری — نیاز به لاگین ندارن
@@ -12,26 +12,18 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // مسیرهای ادمین فقط با توکن معتبر
-  if (pathname.startsWith("/admin")) {
-    if (!session) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/account/login";
-      url.searchParams.set("next", pathname);
-      return NextResponse.redirect(url);
-    }
-  }
-
-  // مسیرهای حساب کاربری
+  // مسیرهای نیازمند ورود
   if (
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/account") ||
     pathname.startsWith("/checkout") ||
-    pathname.startsWith("/payment")
+    pathname.startsWith("/payment") ||
+    pathname.startsWith("/invoice")
   ) {
     if (!session) {
       const url = request.nextUrl.clone();
       url.pathname = "/account/login";
-      url.searchParams.set("next", pathname);
+      url.searchParams.set("next", pathname + search);
       return NextResponse.redirect(url);
     }
   }
@@ -40,5 +32,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*", "/checkout", "/checkout/:path*", "/payment/:path*"],
+  matcher: ["/admin/:path*", "/account/:path*", "/checkout", "/checkout/:path*", "/payment/:path*", "/invoice/:path*"],
 };

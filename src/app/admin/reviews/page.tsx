@@ -1,147 +1,152 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { toFa, formatDate } from "@/lib/format";
-import { updateReviewStatus } from "@/app/admin/actions";
-import DeleteButton from "@/components/admin-delete-button";
-import { StarIcon } from "@/components/icons";
+import { toFa } from "@/lib/format";
+import { AdminReviewsList, AdminQuestionsList } from "@/components/admin-reviews-client";
 
 export const dynamic = "force-dynamic";
-
-const FILTERS = ["ALL", "PENDING", "APPROVED", "REJECTED"];
 
 export default async function AdminReviewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; rating?: string }>;
 }) {
-  await requireAdmin();
   const sp = await searchParams;
-  const status = sp.status ?? "PENDING";
-  const page = Math.max(1, Number(sp.page) || 1);
-  const perPage = 15;
+  const tab = sp.tab === "questions" ? "questions" : "reviews";
+  const status = sp.status && ["ALL", "PENDING", "APPROVED", "REJECTED"].includes(sp.status) ? sp.status : "PENDING";
+  const rating = Number(sp.rating) || 0;
 
-  const where = status !== "ALL" ? { status } : {};
-  const [total, reviews, statusCounts] = await Promise.all([
-    db.review.count({ where }),
-    db.review.findMany({
-      where,
-      include: { user: { select: { name: true } }, product: { select: { name: true, slug: true } } },
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
-    db.review.groupBy({ by: ["status"], _count: true }),
+  const [reviews, reviewGroups, questions, pendingQCount] = await Promise.all([
+    tab === "reviews"
+      ? db.review.findMany({
+          where: {
+            ...(status !== "ALL" ? { status } : {}),
+            ...(rating >= 1 && rating <= 5 ? { rating } : {}),
+          },
+          include: {
+            user: { select: { id: true, name: true } },
+            product: { select: { name: true, slug: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        })
+      : [],
+    db.review.groupBy({ by: ["status"], _count: { _all: true } }),
+    tab === "questions"
+      ? db.productQuestion.findMany({
+          include: {
+            user: { select: { name: true } },
+            product: { select: { name: true, slug: true } },
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          take: 50,
+        })
+      : [],
+    db.productQuestion.count({ where: { status: "PENDING" } }),
   ]);
-  const pages = Math.max(1, Math.ceil(total / perPage));
-  const countMap = Object.fromEntries(statusCounts.map((c) => [c.status, c._count]));
 
-  async function approve(formData: FormData) {
-    "use server";
-    await updateReviewStatus(String(formData.get("id") ?? ""), String(formData.get("status") ?? ""));
-  }
-
-  const link = (extra: Record<string, string>) => {
-    const p = new URLSearchParams();
-    if (status) p.set("status", status);
-    for (const [k, v] of Object.entries(extra)) p.set(k, v);
-    return `/admin/reviews?${p.toString()}`;
-  };
+  const countMap = Object.fromEntries(reviewGroups.map((g) => [g.status, g._count._all]));
+  const allReviewsCount = reviewGroups.reduce((s, g) => s + g._count._all, 0);
 
   return (
-    <div>
-      <h1 className="text-2xl font-black text-slate-800 mb-5">نظرات</h1>
-
-      <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-black text-slate-900">مدیریت نظرات و پرسش‌ها</h1>
+          <p className="text-xs text-slate-500 mt-0.5">تایید، پاسخ رسمی به دیدگاه‌ها و پاسخگویی به پرسش‌های محصولات</p>
+        </div>
+        <div className="flex gap-2">
           <Link
-            key={f}
-            href={link({ status: f })}
-            className={`px-3.5 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition ${
-              status === f ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-indigo-400"
-            }`}
+            href="/admin/reviews"
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === "reviews" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
           >
-            {f === "ALL" ? "همه" : f === "PENDING" ? "در انتظار" : f === "APPROVED" ? "تأیید شده" : "رد شده"}
-            <span className={`mr-1.5 text-xs ${status === f ? "text-indigo-100" : "text-slate-400"}`}>
-              {toFa(f === "ALL" ? total : countMap[f] ?? 0)}
-            </span>
+            دیدگاه‌ها ({toFa(allReviewsCount)})
           </Link>
-        ))}
+          <Link
+            href="/admin/reviews?tab=questions"
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === "questions" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+          >
+            پرسش و پاسخ {pendingQCount > 0 ? `(${toFa(pendingQCount)} جدید)` : ""}
+          </Link>
+        </div>
       </div>
 
-      <div className="space-y-3">
-        {reviews.map((r) => (
-          <div key={r.id} className="bg-white rounded-2xl border border-slate-200 p-5">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 mb-2 flex-wrap">
-                  <span className="font-bold text-slate-800">{r.user.name}</span>
-                  <span className="text-xs text-slate-400">{formatDate(r.createdAt)}</span>
-                  <span className="flex text-amber-400" dir="ltr">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= r.rating ? "fill-current" : "text-slate-200"}`} />
-                    ))}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
-                      r.status === "APPROVED" ? "bg-emerald-100 text-emerald-700"
-                      : r.status === "REJECTED" ? "bg-red-100 text-red-700"
-                      : "bg-amber-100 text-amber-700"
-                    }`}
-                  >
-                    {r.status === "APPROVED" ? "تأیید شده" : r.status === "REJECTED" ? "رد شده" : "در انتظار تأیید"}
-                  </span>
-                </div>
-                <Link href={`/products/${r.product.slug}`} className="text-xs text-indigo-600 hover:text-indigo-800 block mb-2">
-                  محصول: {r.product.name}
+      {tab === "reviews" ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-2 overflow-x-auto">
+              {[
+                { key: "PENDING", label: "در انتظار تایید", count: countMap.PENDING ?? 0 },
+                { key: "APPROVED", label: "تایید شده", count: countMap.APPROVED ?? 0 },
+                { key: "REJECTED", label: "رد شده", count: countMap.REJECTED ?? 0 },
+                { key: "ALL", label: "همه", count: allReviewsCount },
+              ].map((t) => (
+                <Link
+                  key={t.key}
+                  href={`/admin/reviews?status=${t.key}${rating ? `&rating=${rating}` : ""}`}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${
+                    status === t.key ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"
+                  }`}
+                >
+                  {t.label} ({toFa(t.count)})
                 </Link>
-                <p className="text-sm text-slate-600 leading-7">{r.comment}</p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <form action={approve} className="flex gap-2">
-                  <input type="hidden" name="id" value={r.id} />
-                  {r.status !== "APPROVED" && (
-                    <button name="status" value="APPROVED" className="h-9 px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
-                      تأیید
-                    </button>
-                  )}
-                  {r.status !== "REJECTED" && (
-                    <button name="status" value="REJECTED" className="h-9 px-3.5 rounded-xl border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 transition">
-                      رد
-                    </button>
-                  )}
-                  {r.status !== "PENDING" && (
-                    <button name="status" value="PENDING" className="h-9 px-3.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
-                      در انتظار
-                    </button>
-                  )}
-                </form>
-                <DeleteButton id={r.id} action="review" name="نظر" />
-              </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-slate-500">امتیاز:</span>
+              {[0, 5, 4, 3, 2, 1].map((r) => (
+                <Link
+                  key={r}
+                  href={`/admin/reviews?status=${status}${r ? `&rating=${r}` : ""}`}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold ${
+                    rating === r ? "bg-amber-500 text-white" : "bg-white border border-slate-200 text-slate-600"
+                  }`}
+                >
+                  {r === 0 ? "همه" : `${toFa(r)}★`}
+                </Link>
+              ))}
             </div>
           </div>
-        ))}
-        {reviews.length === 0 && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 text-sm">
-            نظری یافت نشد
-          </div>
-        )}
-      </div>
 
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-4">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={link({ page: String(n) })}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold ${
-                n === page ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"
-              }`}
-            >
-              {toFa(n)}
-            </Link>
-          ))}
+          {reviews.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+              دیدگاهی در این بخش وجود ندارد.
+            </div>
+          ) : (
+            <AdminReviewsList
+              reviews={reviews.map((r) => ({
+                id: r.id,
+                rating: r.rating,
+                comment: r.comment,
+                status: r.status,
+                adminReply: r.adminReply,
+                isVerifiedPurchase: r.isVerifiedPurchase,
+                createdAt: r.createdAt.toISOString(),
+                userName: r.user.name,
+                userId: r.user.id,
+                productName: r.product.name,
+                productSlug: r.product.slug,
+              }))}
+            />
+          )}
+        </>
+      ) : questions.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+          پرسشی ثبت نشده است.
         </div>
+      ) : (
+        <AdminQuestionsList
+          questions={questions.map((q) => ({
+            id: q.id,
+            question: q.question,
+            answer: q.answer,
+            status: q.status,
+            createdAt: q.createdAt.toISOString(),
+            userName: q.user.name,
+            productName: q.product.name,
+            productSlug: q.product.slug,
+          }))}
+        />
       )}
     </div>
   );

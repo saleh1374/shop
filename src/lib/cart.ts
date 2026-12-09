@@ -25,6 +25,40 @@ export async function getCartSession(): Promise<string | null> {
   return store.get(CART_COOKIE)?.value ?? null;
 }
 
+/** انتقال ایمن و ادغام اقلام سبد خرید مهمان به حساب کاربر بدون ایجاد ردیف تکراری */
+export async function mergeGuestCartToUser(userId: string) {
+  const guestSession = await getCartSession();
+  if (!guestSession) return;
+  const guestItems = await db.cartItem.findMany({
+    where: { sessionId: guestSession },
+    include: { product: { select: { stock: true, active: true } } },
+  });
+  if (guestItems.length === 0) return;
+
+  for (const gi of guestItems) {
+    if (!gi.product.active || gi.product.stock <= 0) {
+      await db.cartItem.delete({ where: { id: gi.id } });
+      continue;
+    }
+    const existing = await db.cartItem.findFirst({
+      where: { userId, productId: gi.productId },
+    });
+    if (existing) {
+      const mergedQty = Math.min(gi.product.stock, existing.quantity + gi.quantity);
+      await db.cartItem.update({
+        where: { id: existing.id },
+        data: { quantity: mergedQty, sessionId: null },
+      });
+      await db.cartItem.delete({ where: { id: gi.id } });
+    } else {
+      await db.cartItem.update({
+        where: { id: gi.id },
+        data: { userId, sessionId: null, quantity: Math.min(gi.product.stock, gi.quantity) },
+      });
+    }
+  }
+}
+
 type CartWithProduct = {
   id: string;
   quantity: number;
@@ -37,11 +71,12 @@ type CartWithProduct = {
     price: number;
     salePrice: number | null;
     stock: number;
+    active: boolean;
     images: { url: string }[];
   };
 };
 
-export function cartItemPrice(p: CartWithProduct["product"]) {
+export function cartItemPrice(p: Pick<CartWithProduct["product"], "price" | "salePrice">) {
   return p.salePrice && p.salePrice > 0 && p.salePrice < p.price ? p.salePrice : p.price;
 }
 
@@ -54,30 +89,29 @@ export async function getCart() {
   if (session?.id) orFilters.push({ userId: session.id });
   if (sessionId) orFilters.push({ sessionId });
 
-  const items = orFilters.length === 0
-    ? []
-    : await db.cartItem.findMany({
-        where: { OR: orFilters },
-        include: {
-          product: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              price: true,
-              salePrice: true,
-              stock: true,
-              images: { select: { url: true }, orderBy: { sortOrder: "asc" } },
+  const items =
+    orFilters.length === 0
+      ? []
+      : await db.cartItem.findMany({
+          where: { OR: orFilters },
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                price: true,
+                salePrice: true,
+                stock: true,
+                active: true,
+                images: { select: { url: true }, orderBy: { sortOrder: "asc" } },
+              },
             },
           },
-        },
-        orderBy: { createdAt: "desc" },
-      });
+          orderBy: { createdAt: "desc" },
+        });
 
-  const subtotal = items.reduce(
-    (sum, i) => sum + cartItemPrice(i.product) * i.quantity,
-    0
-  );
+  const subtotal = items.reduce((sum, i) => sum + cartItemPrice(i.product) * i.quantity, 0);
   const count = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return { items, subtotal, count };

@@ -1,9 +1,3 @@
-import { jwtVerify } from "jose";
-
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID!;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET!;
-const REDIRECT_URI = `${process.env.STORE_URL || "http://localhost:3000"}/api/auth/google/callback`;
-
 export interface GoogleUserInfo {
   sub: string;
   email: string;
@@ -12,14 +6,21 @@ export interface GoogleUserInfo {
   email_verified: boolean;
 }
 
+export function isGoogleAuthConfigured(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+}
+
+function getRedirectUri() {
+  return `${process.env.STORE_URL || "http://localhost:3000"}/api/auth/google/callback`;
+}
+
 export function getGoogleAuthUrl(state: string): string {
   const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    client_id: process.env.GOOGLE_CLIENT_ID || "",
+    redirect_uri: getRedirectUri(),
     response_type: "code",
     scope: "openid email profile",
-    access_type: "offline",
-    prompt: "consent",
+    prompt: "select_account",
     state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
@@ -35,9 +36,9 @@ export async function exchangeCodeForTokens(code: string): Promise<{
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: GOOGLE_CLIENT_ID,
-      client_secret: GOOGLE_CLIENT_SECRET,
-      redirect_uri: REDIRECT_URI,
+      client_id: process.env.GOOGLE_CLIENT_ID || "",
+      client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
+      redirect_uri: getRedirectUri(),
       grant_type: "authorization_code",
     }),
   });
@@ -50,26 +51,14 @@ export async function exchangeCodeForTokens(code: string): Promise<{
   return res.json();
 }
 
-export async function getGoogleUserInfo(
-  accessToken: string
-): Promise<GoogleUserInfo> {
-  const res = await fetch(
-    "https://www.googleapis.com/oauth2/v3/userinfo",
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+export async function getGoogleUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
 
   if (!res.ok) {
     throw new Error("Failed to fetch Google user info");
   }
 
   return res.json();
-}
-
-export async function verifyGoogleIdToken(idToken: string): Promise<GoogleUserInfo> {
-  const { payload } = await jwtVerify(
-    idToken,
-    new TextEncoder().encode(GOOGLE_CLIENT_SECRET),
-    { algorithms: ["RS256"], issuer: "https://accounts.google.com" }
-  );
-  return payload as unknown as GoogleUserInfo;
 }

@@ -1,11 +1,20 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 import { ChevronIcon } from "@/components/icons";
 
-export const metadata: Metadata = {
-  title: "حریم خصوصی",
-  description: "سیاست حفظ حریم خصوصی فروشگاه نمونه",
-};
+export const revalidate = 3600;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSettings();
+  const storeName = setting(s, "store_name", "فروشگاه");
+  const baseUrl = getSafeBaseUrl(s);
+  return {
+    title: "حریم خصوصی",
+    description: `سیاست حفظ حریم خصوصی و امنیت اطلاعات کاربران در ${storeName}`,
+    alternates: { canonical: `${baseUrl}/privacy` },
+  };
+}
 
 export default async function PrivacyPage() {
   return (
@@ -71,7 +80,7 @@ export default async function PrivacyPage() {
           <section>
             <h2 className="text-lg font-black text-slate-800 mb-2">۵. کوکی‌ها</h2>
             <p>
-              از کوکی‌ها برای بهباد تجربه کاربری استفاده می‌کنیم.
+              از کوکی‌ها برای بهبود تجربه کاربری استفاده می‌کنیم.
               کوکی‌های ضروری برای عملکرد سایت (سبد خرید، احراز هویت) همواره فعال هستند.
               کاربران می‌توانند تنظیمات مرورگر خود را برای غیرفعال کردن کوکی‌ها تغییر دهند،
               اما این امر ممکن است عملکرد برخی بخش‌های سایت را تحت تأثیر قرار دهد.

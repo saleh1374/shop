@@ -37,9 +37,28 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgb(79 70 229 / 0.12);
 }
 
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.22s ease-out both;
+}
+
 @media print {
   header,
   footer,
+  aside,
   .no-print {
     display: none !important;
   }

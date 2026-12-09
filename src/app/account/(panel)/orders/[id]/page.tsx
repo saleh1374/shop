@@ -1,152 +1,282 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { toFa, toToman, formatDateTime, orderStatusLabel } from "@/lib/format";
 import OrderActions from "@/components/order-actions";
-import { ChevronIcon, InvoiceIcon } from "@/components/icons";
+import { ArrowIcon, InvoiceIcon, TruckIcon, TicketIcon, BoxIcon, StarIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrderDetailPage({
+const STEPS = [
+  { key: "PENDING", label: "ثبت سفارش" },
+  { key: "PAID", label: "تأیید پرداخت" },
+  { key: "SHIPPED", label: "ارسال مرسوله" },
+  { key: "DELIVERED", label: "تحویل به مشتری" },
+];
+
+export default async function AccountOrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await requireUser();
+  const session = await requireUser("/account/orders");
   const { id } = await params;
 
-  const order = await db.order.findUnique({
-    where: { id },
-    include: { items: { include: { product: { select: { slug: true } } } } },
+  const order = await db.order.findFirst({
+    where: { id, userId: session.id },
+    include: {
+      items: {
+        include: {
+          product: {
+            select: {
+              slug: true,
+              images: { select: { url: true }, orderBy: { sortOrder: "asc" }, take: 1 },
+            },
+          },
+        },
+      },
+      statusHistory: { orderBy: { createdAt: "desc" } },
+    },
   });
 
-  if (!order || order.userId !== session.id) notFound();
+  if (!order) notFound();
 
   const st = orderStatusLabel(order.status);
-
-  const steps = ["PENDING", "PAID", "SHIPPED", "DELIVERED"];
-  const currentIdx = steps.indexOf(order.status);
-  const cancelled = order.status === "CANCELLED";
+  const currentStepIdx = STEPS.findIndex((s) => s.key === order.status);
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <Link
-        href="/account"
-        className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-indigo-600 mb-4"
-      >
-        <ChevronIcon className="w-4 h-4 rotate-180" /> بازگشت به حساب
-      </Link>
-
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 mb-6">
-        <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-          <h1 className="text-xl font-black text-slate-800">سفارش #{toFa(order.orderNumber)}</h1>
-          <span className={`px-3 py-1.5 rounded-lg text-xs font-bold ${st.color}`}>{st.label}</span>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/account/orders"
+            className="w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-50"
+            aria-label="بازگشت به سفارش‌ها"
+          >
+            <ArrowIcon className="w-4 h-4 rotate-180" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-black text-slate-900">سفارش #{toFa(order.orderNumber)}</h1>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${st.color}`}>{st.label}</span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">{formatDateTime(order.createdAt)}</p>
+          </div>
         </div>
-        <p className="text-xs text-slate-400 mb-6">تاریخ ثبت: {formatDateTime(order.createdAt)}</p>
 
-        {!cancelled ? (
-          <div className="flex items-center">
-            {steps.map((s, i) => {
-              const done = i <= currentIdx;
-              const labels = ["ثبت سفارش", "پرداخت", "ارسال", "تحویل"];
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/invoice/${order.orderNumber}`}
+            className="inline-flex items-center gap-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition"
+          >
+            <InvoiceIcon className="w-4 h-4" />
+            مشاهده و چاپ فاکتور
+          </Link>
+          <Link
+            href={`/account/tickets?orderId=${order.id}`}
+            className="inline-flex items-center gap-1.5 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition"
+          >
+            <TicketIcon className="w-4 h-4" />
+            پشتیبانی این سفارش
+          </Link>
+        </div>
+      </div>
+
+      {/* وضعیت پیشرفت یا لغو */}
+      {order.status === "CANCELLED" ? (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-800">
+          <div className="font-bold">این سفارش لغو شده است.</div>
+          {order.cancelReason && <div className="text-xs mt-1">دلیل: {order.cancelReason}</div>}
+        </div>
+      ) : (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5">
+          <div className="grid grid-cols-4 gap-2">
+            {STEPS.map((step, idx) => {
+              const done = idx <= currentStepIdx;
               return (
-                <div key={s} className="flex items-center flex-1 last:flex-none">
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition ${
-                        done ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-400"
-                      }`}
-                    >
-                      {toFa(i + 1)}
-                    </span>
-                    <span className={`text-[11px] mt-1.5 ${done ? "text-indigo-600 font-bold" : "text-slate-400"}`}>
-                      {labels[i]}
-                    </span>
+                <div key={step.key} className="text-center">
+                  <div
+                    className={`h-2 rounded-full mb-2 transition ${
+                      done ? "bg-indigo-600" : "bg-slate-200"
+                    }`}
+                  />
+                  <div className={`text-xs font-bold ${done ? "text-indigo-700" : "text-slate-400"}`}>
+                    {step.label}
                   </div>
-                  {i < steps.length - 1 && (
-                    <div
-                      className={`flex-1 h-0.5 mx-2 mb-5 rounded ${
-                        i < currentIdx ? "bg-indigo-600" : "bg-slate-100"
-                      }`}
-                    />
-                  )}
                 </div>
               );
             })}
           </div>
-        ) : (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">
-            این سفارش لغو شده است.
-          </div>
-        )}
-
-        <div className="mt-5">
-          <OrderActions orderId={order.id} status={order.status} />
         </div>
-        <Link
-          href={`/invoice/${order.orderNumber}`}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 mt-4"
-        >
-          <InvoiceIcon className="w-4 h-4" /> مشاهده فاکتور رسمی
-        </Link>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5">
-          <h2 className="font-black text-slate-800 mb-3 text-sm">اطلاعات گیرنده</h2>
-          <div className="space-y-2 text-sm">
-            <div><span className="text-slate-400 text-xs">نام:</span> <span className="font-bold">{order.customerName}</span></div>
-            <div><span className="text-slate-400 text-xs">موبایل:</span> <span className="font-bold" dir="ltr">{order.customerPhone}</span></div>
-            {order.customerEmail && <div><span className="text-slate-400 text-xs">ایمیل:</span> <span className="font-bold" dir="ltr">{order.customerEmail}</span></div>}
-            {order.address && <div><span className="text-slate-400 text-xs">آدرس:</span> <span className="font-bold">{order.address}</span></div>}
-            {order.note && <div><span className="text-slate-400 text-xs">توضیحات:</span> <span className="font-bold">{order.note}</span></div>}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5">
-          <h2 className="font-black text-slate-800 mb-3 text-sm">اقلام سفارش</h2>
-          <div className="space-y-2 text-sm">
-            {order.items.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-2">
-                {item.product ? (
-                  <Link
-                    href={`/products/${item.product.slug}`}
-                    className="text-slate-600 font-bold line-clamp-1 hover:text-indigo-600"
-                  >
-                    {item.productName}
-                  </Link>
-                ) : (
-                  <span className="text-slate-600 font-bold line-clamp-1">{item.productName}</span>
-                )}
-                <span className="text-xs text-slate-400 shrink-0">
-                  {toFa(item.quantity)} × {toToman(item.price)}
-                </span>
+      {/* کد رهگیری پستی */}
+      {(order.trackingCode || order.shippingCarrier) && (
+        <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <TruckIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs text-indigo-700 font-bold">
+                اطلاعات ارسال {order.shippingCarrier ? `(${order.shippingCarrier})` : ""}
               </div>
-            ))}
+              {order.trackingCode && (
+                <div className="text-sm font-black text-indigo-950 font-mono mt-0.5" dir="ltr">
+                  {order.trackingCode}
+                </div>
+              )}
+            </div>
           </div>
+          {order.shippedAt && (
+            <span className="text-xs text-indigo-700">تاریخ ارسال: {formatDateTime(order.shippedAt)}</span>
+          )}
+        </div>
+      )}
+
+      {/* دکمه‌های عملیات */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-slate-500">
+          روش پرداخت:{" "}
+          <strong className="text-slate-800">
+            {order.paymentGateway === "cod" ? "پرداخت در محل" : "پرداخت آنلاین"}
+          </strong>
+          {order.paymentRef && (
+            <span className="mr-3">
+              کد پیگیری پرداخت: <strong className="font-mono text-slate-800" dir="ltr">{order.paymentRef}</strong>
+            </span>
+          )}
+        </div>
+        <OrderActions orderId={order.id} status={order.status} />
+      </div>
+
+      {/* اقلام سفارش */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-5">
+        <h2 className="font-black text-slate-900 text-sm mb-4">اقلام سفارش</h2>
+        <div className="divide-y divide-slate-100">
+          {order.items.map((item) => {
+            const img = item.product?.images[0]?.url;
+            return (
+              <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative w-14 h-14 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+                    {img ? (
+                      <Image src={img} alt={item.productName} fill className="object-cover" sizes="56px" />
+                    ) : (
+                      <BoxIcon className="w-6 h-6 text-slate-400 m-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    {item.product?.slug ? (
+                      <Link href={`/products/${item.product.slug}`} className="font-bold text-sm text-slate-900 hover:text-indigo-600">
+                        {item.productName}
+                      </Link>
+                    ) : (
+                      <span className="font-bold text-sm text-slate-800">{item.productName}</span>
+                    )}
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {toToman(item.price)} × {toFa(item.quantity)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="font-black text-sm text-slate-900">{toToman(item.price * item.quantity)}</div>
+                  {order.status === "DELIVERED" && item.product?.slug && (
+                    <Link
+                      href={`/products/${item.product.slug}#reviews`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg"
+                    >
+                      <StarIcon className="w-3.5 h-3.5" />
+                      ثبت نظر
+                    </Link>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 mt-6">
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between"><span className="text-slate-500">جمع کالاها</span><span className="font-bold">{toToman(order.subtotal)}</span></div>
-          {order.discount > 0 && (
-            <div className="flex justify-between text-emerald-600"><span>تخفیف</span><span className="font-bold">− {toToman(order.discount)}</span></div>
-          )}
-          <div className="flex justify-between"><span className="text-slate-500">هزینه ارسال</span><span className={`font-bold ${order.shippingCost === 0 ? "text-emerald-600" : ""}`}>{order.shippingCost === 0 ? "رایگان" : toToman(order.shippingCost)}</span></div>
-          <div className="border-t border-dashed border-slate-200 my-3" />
-          <div className="flex justify-between">
-            <span className="font-black text-slate-800">مبلغ نهایی</span>
-            <span className="text-xl font-black text-indigo-700">{toToman(order.total)}</span>
+      {/* اطلاعات تحویل و خلاصه مالی */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-2 text-sm">
+          <h2 className="font-black text-slate-900 mb-3">اطلاعات گیرنده</h2>
+          <div className="text-slate-600">
+            نام گیرنده: <strong className="text-slate-900">{order.customerName}</strong>
           </div>
-          {order.paymentRef && (
-            <div className="text-xs text-slate-400 mt-2">
-              کد پیگیری پرداخت: <span dir="ltr">{order.paymentRef}</span>
+          <div className="text-slate-600">
+            شماره تماس: <strong className="text-slate-900" dir="ltr">{order.customerPhone}</strong>
+          </div>
+          {(order.province || order.city) && (
+            <div className="text-slate-600">
+              شهر: <strong className="text-slate-900">{[order.province, order.city].filter(Boolean).join("، ")}</strong>
+            </div>
+          )}
+          {order.postalCode && (
+            <div className="text-slate-600">
+              کد پستی: <strong className="text-slate-900 font-mono" dir="ltr">{order.postalCode}</strong>
+            </div>
+          )}
+          {order.address && (
+            <div className="text-slate-600 leading-6">
+              آدرس: <strong className="text-slate-900">{order.address}</strong>
+            </div>
+          )}
+          {order.note && (
+            <div className="text-xs bg-slate-50 rounded-xl p-3 text-slate-600 mt-2">
+              یادداشت شما: {order.note}
             </div>
           )}
         </div>
+
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-2.5 text-sm">
+          <h2 className="font-black text-slate-900 mb-3">خلاصه مالی</h2>
+          <div className="flex justify-between text-slate-600">
+            <span>جمع کالاها</span>
+            <span>{toToman(order.subtotal)}</span>
+          </div>
+          {order.discount > 0 && (
+            <div className="flex justify-between text-emerald-600 font-bold">
+              <span>تخفیف {order.discountCode ? `(${order.discountCode})` : ""}</span>
+              <span>− {toToman(order.discount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-slate-600">
+            <span>هزینه ارسال</span>
+            <span>{order.shippingCost === 0 ? "رایگان" : toToman(order.shippingCost)}</span>
+          </div>
+          <div className="border-t border-slate-100 pt-3 flex justify-between font-black text-base text-slate-900">
+            <span>مبلغ کل</span>
+            <span className="text-indigo-700">{toToman(order.total)}</span>
+          </div>
+        </div>
       </div>
+
+      {/* تاریخچه تغییرات وضعیت */}
+      {order.statusHistory.length > 0 && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5">
+          <h2 className="font-black text-slate-900 text-sm mb-4">تاریخچه وضعیت سفارش</h2>
+          <div className="space-y-3">
+            {order.statusHistory.map((h) => {
+              const label = orderStatusLabel(h.toStatus);
+              return (
+                <div key={h.id} className="flex items-start gap-3 text-xs">
+                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 mt-1 shrink-0" />
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded-full font-bold ${label.color}`}>{label.label}</span>
+                      <span className="text-slate-400">{formatDateTime(h.createdAt)}</span>
+                    </div>
+                    {h.note && <p className="text-slate-600 mt-1">{h.note}</p>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

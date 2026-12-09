@@ -1,15 +1,32 @@
 "use client";
 
+import { useToast } from "@/components/toast-provider";
+
 export default function ShareButton({ name }: { name: string }) {
+  const { toast } = useToast();
+
+  const share = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: name, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        toast("لینک محصول کپی شد", "success");
+      }
+    } catch {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        toast("لینک محصول کپی شد", "success");
+      } catch {
+        // user cancelled share
+      }
+    }
+  };
+
   return (
     <button
-      onClick={() => {
-        if (navigator.share) {
-          navigator.share({ title: name, url: window.location.href });
-        } else {
-          navigator.clipboard.writeText(window.location.href);
-        }
-      }}
+      type="button"
+      onClick={share}
       className="h-10 px-4 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold flex items-center gap-1.5 hover:border-indigo-400 hover:text-indigo-600 transition"
     >
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">

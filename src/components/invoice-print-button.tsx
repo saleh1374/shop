@@ -7,9 +7,10 @@ export default function InvoicePrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 h-10 px-5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition"
+      className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
     >
-      <PrinterIcon className="w-4 h-4" /> دانلود PDF فاکتور
+      <PrinterIcon className="w-4 h-4" />
+      چاپ / ذخیره PDF فاکتور
     </button>
   );
 }

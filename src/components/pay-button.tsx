@@ -1,27 +1,32 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { payOrder } from "@/app/actions";
+import { useToast } from "@/components/toast-provider";
+import { CreditCardIcon } from "@/components/icons";
 
 export default function PayButton({ orderId }: { orderId: string }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
 
-  function handle() {
-    startTransition(async () => {
-      await payOrder(orderId);
-      router.refresh();
+  const handlePay = () => {
+    start(async () => {
+      const res = await payOrder(orderId);
+      if (res?.error) {
+        toast(res.error, "error");
+      }
     });
-  }
+  };
 
   return (
     <button
-      onClick={handle}
+      type="button"
+      onClick={handlePay}
       disabled={pending}
-      className="w-full h-13 py-3.5 rounded-xl bg-emerald-600 text-white font-extrabold hover:bg-emerald-700 active:scale-[0.99] transition disabled:opacity-60"
+      className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-extrabold flex items-center justify-center gap-2 transition"
     >
-      {pending ? "در حال پرداخت..." : "پرداخت آزمایشی را انجام می‌دهم"}
+      <CreditCardIcon className="w-5 h-5" />
+      {pending ? "در حال پردازش پرداخت..." : "تأیید و پرداخت آنلاین"}
     </button>
   );
 }

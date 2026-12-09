@@ -7,13 +7,23 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, destroySession, getSession, requireUser } from "@/lib/auth";
-import { getOrCreateCartSession, getCartSession, getCart } from "@/lib/cart";
+import {
+  getOrCreateCartSession,
+  getCartSession,
+  getCart,
+  mergeGuestCartToUser,
+  cartItemPrice,
+} from "@/lib/cart";
 import { applyDiscount } from "@/lib/discount";
 import { getActiveGateway } from "@/lib/payment";
 import { shippingFee } from "@/lib/shipping";
 import { notify, notifyAdmins } from "@/lib/notify";
+import { getSettings, setting } from "@/lib/settings";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { toEnDigits, safeRedirectPath } from "@/lib/format";
+import type { TicketDepartment, TicketPriority } from "@/generated/prisma/enums";
 
-// محدودیت تلاش ورود (ذخیره در دیتابیس — برای چند فرآیند هم کار می‌کند)
+// محدودیت تلاش ورود
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCK_MS = 5 * 60_000;
 
@@ -28,6 +38,10 @@ async function getLoginState(email: string): Promise<{ count: number; lockedUnti
 }
 
 async function setLoginState(email: string, state: { count: number; lockedUntil: number }) {
+  if (state.count === 0 && state.lockedUntil === 0) {
+    await db.setting.deleteMany({ where: { key: `login_fail:${email}` } });
+    return;
+  }
   await db.setting.upsert({
     where: { key: `login_fail:${email}` },
     update: { value: JSON.stringify(state) },
@@ -43,38 +57,39 @@ export async function addToCart(productId: string, quantity = 1) {
 
   const product = await db.product.findUnique({ where: { id: productId } });
   if (!product || !product.active) return { error: "محصول یافت نشد" };
-  if (product.stock === 0) return { error: "محصول ناموجود است" };
+  if (product.stock <= 0) return { error: "محصول ناموجود است" };
 
-  const qty = Math.min(quantity, product.stock);
+  const qty = Math.max(1, Math.min(quantity, product.stock));
 
   if (session) {
-    // حالت لاگین: ابتدا بررسی سبد ناشناس
+    const existing = await db.cartItem.findFirst({
+      where: { userId: session.id, productId },
+    });
     const guest = await db.cartItem.findFirst({
       where: { sessionId: cartSession, productId },
     });
-    if (guest) {
+    if (existing && guest && existing.id !== guest.id) {
+      await db.cartItem.update({
+        where: { id: existing.id },
+        data: { quantity: Math.min(existing.quantity + guest.quantity + qty, product.stock) },
+      });
+      await db.cartItem.delete({ where: { id: guest.id } });
+    } else if (existing) {
+      await db.cartItem.update({
+        where: { id: existing.id },
+        data: { quantity: Math.min(existing.quantity + qty, product.stock) },
+      });
+    } else if (guest) {
       await db.cartItem.update({
         where: { id: guest.id },
         data: { userId: session.id, sessionId: null, quantity: Math.min(guest.quantity + qty, product.stock) },
       });
     } else {
-      // استفاده از upsert برای جلوگیری از آیتم تکراری در درخواست همزمان
-      const existing = await db.cartItem.findFirst({
-        where: { userId: session.id, productId },
+      await db.cartItem.create({
+        data: { productId, quantity: qty, userId: session.id },
       });
-      if (existing) {
-        await db.cartItem.update({
-          where: { id: existing.id },
-          data: { quantity: Math.min(existing.quantity + qty, product.stock) },
-        });
-      } else {
-        await db.cartItem.create({
-          data: { productId, quantity: qty, userId: session.id },
-        });
-      }
     }
   } else {
-    // حالت ناشناس: استفاده از upsert
     const existing = await db.cartItem.findFirst({
       where: { sessionId: cartSession, productId },
     });
@@ -103,9 +118,14 @@ export async function updateCartItem(itemId: string, quantity: number) {
   });
   if (!item) return { error: "آیتم یافت نشد" };
 
-  // بررسی مالکیت: آیتم باید متعلق به کاربر فعلی یا سبد ناشناس باشد
-  const isOwner = (session && item.userId === session.id) || (!session && item.sessionId === cartSession);
+  const isOwner = (session && item.userId === session.id) || (cartSession && item.sessionId === cartSession);
   if (!isOwner) return { error: "دسترسی غیرمجاز" };
+
+  if (item.product.stock <= 0 || !item.product.active) {
+    await db.cartItem.delete({ where: { id: itemId } });
+    revalidatePath("/", "layout");
+    return { error: "این محصول دیگر موجود نیست و از سبد حذف شد" };
+  }
 
   const qty = Math.max(1, Math.min(quantity, item.product.stock));
   await db.cartItem.update({ where: { id: itemId }, data: { quantity: qty } });
@@ -119,8 +139,7 @@ export async function removeCartItem(itemId: string) {
   const item = await db.cartItem.findUnique({ where: { id: itemId } });
   if (!item) return { error: "آیتم یافت نشد" };
 
-  // بررسی مالکیت
-  const isOwner = (session && item.userId === session.id) || (!session && item.sessionId === cartSession);
+  const isOwner = (session && item.userId === session.id) || (cartSession && item.sessionId === cartSession);
   if (!isOwner) return { error: "دسترسی غیرمجاز" };
 
   await db.cartItem.delete({ where: { id: itemId } });
@@ -128,24 +147,43 @@ export async function removeCartItem(itemId: string) {
   return { ok: true };
 }
 
-// ---------------- نظرات ----------------
+// ---------------- نظرات و پرسش‌ها ----------------
 
 export async function submitReview(formData: FormData) {
   const session = await requireUser();
+  if (!checkRateLimit("review", session.id, 5, 60_000)) {
+    return { error: "تعداد درخواست‌ها زیاد است. لطفاً کمی صبر کنید." };
+  }
   const productId = String(formData.get("productId") ?? "");
   const rating = Number(formData.get("rating") ?? 0);
   const comment = String(formData.get("comment") ?? "").trim();
 
   const schema = z.object({
     productId: z.string().min(1),
-    rating: z.number().int().min(1).max(5),
-    comment: z.string().min(3, "متن نظر خیلی کوتاه است").max(1000),
+    rating: z.number().int().min(1, "امتیاز را انتخاب کنید").max(5),
+    comment: z.string().min(3, "متن نظر حداقل ۳ کاراکتر باشد").max(1000),
   });
   const parsed = schema.safeParse({ productId, rating, comment });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا" };
 
   const product = await db.product.findUnique({ where: { id: productId } });
   if (!product) return { error: "محصول یافت نشد" };
+
+  const existing = await db.review.findFirst({
+    where: { userId: session.id, productId },
+  });
+  if (existing) {
+    return { error: "شما قبلاً برای این محصول نظر ثبت کرده‌اید. می‌توانید آن را از پنل کاربری ویرایش کنید." };
+  }
+
+  // بررسی خریدار تاییدشده
+  const purchased = await db.orderItem.findFirst({
+    where: {
+      productId,
+      order: { userId: session.id, status: { in: ["PAID", "SHIPPED", "DELIVERED"] } },
+    },
+    select: { id: true },
+  });
 
   await db.review.create({
     data: {
@@ -154,10 +192,93 @@ export async function submitReview(formData: FormData) {
       rating,
       comment,
       status: "PENDING",
+      isVerifiedPurchase: Boolean(purchased),
     },
   });
 
+  await notifyAdmins(
+    "نظر جدید در انتظار تایید ⭐",
+    `${session.name} برای محصول «${product.name}» نظر جدید ثبت کرد.`,
+    "INFO"
+  );
+
   revalidatePath(`/products/${product.slug}`);
+  revalidatePath("/account/reviews");
+  revalidatePath("/admin/reviews");
+  return { ok: true };
+}
+
+export async function updateMyReview(reviewId: string, rating: number, comment: string) {
+  const session = await requireUser();
+  const schema = z.object({
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().min(3, "متن نظر حداقل ۳ کاراکتر باشد").max(1000),
+  });
+  const parsed = schema.safeParse({ rating, comment });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا" };
+
+  const existing = await db.review.findFirst({
+    where: { id: reviewId, userId: session.id },
+    include: { product: { select: { slug: true } } },
+  });
+  if (!existing) return { error: "نظر یافت نشد" };
+
+  await db.review.update({
+    where: { id: reviewId },
+    data: { rating: parsed.data.rating, comment: parsed.data.comment, status: "PENDING" },
+  });
+
+  revalidatePath("/account/reviews");
+  revalidatePath(`/products/${existing.product.slug}`);
+  revalidatePath("/admin/reviews");
+  return { ok: true };
+}
+
+export async function deleteMyReview(id: string) {
+  const session = await requireUser();
+  const existing = await db.review.findFirst({
+    where: { id, userId: session.id },
+    include: { product: { select: { slug: true } } },
+  });
+  if (!existing) return { error: "نظر یافت نشد" };
+
+  await db.review.delete({ where: { id: existing.id } });
+  revalidatePath("/account/reviews");
+  revalidatePath(`/products/${existing.product.slug}`);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function submitProductQuestion(productId: string, question: string) {
+  const session = await requireUser();
+  if (!checkRateLimit("question", session.id, 5, 60_000)) {
+    return { error: "تعداد پرسش‌های ارسالی زیاد است. کمی صبر کنید." };
+  }
+  const trimmed = question.trim();
+  if (trimmed.length < 5 || trimmed.length > 800) {
+    return { error: "متن پرسش باید بین ۵ تا ۸۰۰ کاراکتر باشد" };
+  }
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, name: true, slug: true } });
+  if (!product) return { error: "محصول یافت نشد" };
+
+  await db.productQuestion.create({
+    data: {
+      productId: product.id,
+      userId: session.id,
+      question: trimmed,
+      status: "PENDING",
+    },
+  });
+
+  await notifyAdmins(
+    "پرسش جدید درباره محصول ❓",
+    `${session.name} درباره «${product.name}» پرسش جدیدی ثبت کرد.`,
+    "INFO"
+  );
+
+  revalidatePath(`/products/${product.slug}`);
+  revalidatePath("/account/reviews");
+  revalidatePath("/admin/reviews");
   return { ok: true };
 }
 
@@ -166,8 +287,13 @@ export async function submitReview(formData: FormData) {
 export async function registerUser(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const phone = String(formData.get("phone") ?? "").trim();
+  if (!checkRateLimit("register", email || "anon", 5, 300_000)) {
+    return { error: "تعداد تلاش‌های ثبت‌نام زیاد است. لطفاً ۵ دقیقه صبر کنید." };
+  }
+  const phone = toEnDigits(String(formData.get("phone") ?? "").trim());
   const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? password);
+  const nextPath = safeRedirectPath(String(formData.get("next") ?? ""), "/account");
 
   const schema = z.object({
     name: z.string().min(2, "نام حداقل ۲ حرف باشد"),
@@ -177,6 +303,7 @@ export async function registerUser(formData: FormData) {
   });
   const parsed = schema.safeParse({ name, email, phone, password });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا" };
+  if (password !== confirmPassword) return { error: "تکرار رمز عبور مطابقت ندارد" };
 
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) return { error: "این ایمیل قبلاً ثبت شده است" };
@@ -190,45 +317,47 @@ export async function registerUser(formData: FormData) {
     },
   });
 
-  // انتقال سبد ناشناس
-  const cartSession = await getCartSession();
-  if (cartSession) {
-    await db.cartItem.updateMany({ where: { sessionId: cartSession }, data: { userId: user.id, sessionId: null } });
-  }
-
-  await createSession(user.id, user.role);
+  await mergeGuestCartToUser(user.id);
+  await createSession(user.id, user.role, user.tokenVersion);
   await notify(user.id, "خوش آمدید 👋", "ثبت‌نام شما با موفقیت انجام شد. از امکانات حساب کاربری لذت ببرید!", "WELCOME");
-  redirect("/account");
+  redirect(nextPath);
 }
 
 export async function loginUser(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  const nextPath = safeRedirectPath(String(formData.get("next") ?? ""), "/account");
+
+  if (!email || !password) return { error: "ایمیل و رمز عبور را وارد کنید" };
 
   const state = await getLoginState(email);
-  if (state.lockedUntil > Date.now())
-    return { error: `تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید.` };
+  if (state.lockedUntil > Date.now()) {
+    return { error: "تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید." };
+  }
 
   const user = await db.user.findUnique({ where: { email } });
+  if (user && !user.password && user.googleId) {
+    return { error: "این حساب با گوگل ایجاد شده است. لطفاً با دکمه ورود با گوگل وارد شوید." };
+  }
+
   if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
     const count = state.count + 1;
     if (count >= LOGIN_MAX_ATTEMPTS) {
       await setLoginState(email, { count: 0, lockedUntil: Date.now() + LOGIN_LOCK_MS });
-      return { error: `تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید.` };
+      return { error: "تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید." };
     }
     await setLoginState(email, { count, lockedUntil: 0 });
     return { error: "ایمیل یا رمز عبور اشتباه است" };
   }
 
-  await setLoginState(email, { count: 0, lockedUntil: 0 });
-
-  const cartSession = await getCartSession();
-  if (cartSession) {
-    await db.cartItem.updateMany({ where: { sessionId: cartSession }, data: { userId: user.id, sessionId: null } });
+  if (user.isBanned) {
+    return { error: "حساب کاربری شما مسدود شده است. لطفاً با پشتیبانی تماس بگیرید." };
   }
 
-  await createSession(user.id, user.role);
-  redirect("/account");
+  await setLoginState(email, { count: 0, lockedUntil: 0 });
+  await mergeGuestCartToUser(user.id);
+  await createSession(user.id, user.role, user.tokenVersion);
+  redirect(nextPath);
 }
 
 export async function logoutUser() {
@@ -242,6 +371,9 @@ export type OrderInput = {
   name: string;
   phone: string;
   email: string;
+  province?: string;
+  city?: string;
+  postalCode?: string;
   address: string;
   note: string;
   discountCode: string;
@@ -249,51 +381,62 @@ export type OrderInput = {
 };
 
 export async function createOrder(input: OrderInput) {
-  const session = await getSession();
+  const session = await requireUser("/checkout");
   const cartSession = await getCartSession();
 
-  const orFilters: Record<string, string>[] = [];
-  if (session?.id) orFilters.push({ userId: session.id });
+  const orFilters: Record<string, string>[] = [{ userId: session.id }];
   if (cartSession) orFilters.push({ sessionId: cartSession });
 
-  const cartItems = orFilters.length === 0
-    ? []
-    : await db.cartItem.findMany({
-        where: { OR: orFilters },
-        include: { product: true },
-      });
+  const cartItems = await db.cartItem.findMany({
+    where: { OR: orFilters },
+    include: { product: true },
+  });
 
   if (cartItems.length === 0) return { error: "سبد خرید خالی است" };
 
+  const normalizedInput = {
+    ...input,
+    phone: toEnDigits(input.phone ?? "").trim(),
+    postalCode: toEnDigits(input.postalCode ?? "").trim(),
+  };
+
   const schema = z.object({
-    name: z.string().min(3, "نام گیرنده حداقل ۳ حرف باشد"),
+    name: z.string().trim().min(3, "نام گیرنده حداقل ۳ حرف باشد"),
     phone: z.string().regex(/^09\d{9}$/, "شماره موبایل معتبر نیست (مثال: 09121234567)"),
     email: z.string().email("ایمیل معتبر نیست").optional().or(z.literal("")),
-    address: z.string().min(5, "آدرس کامل وارد کنید").optional().or(z.literal("")),
+    province: z.string().optional().or(z.literal("")),
+    city: z.string().optional().or(z.literal("")),
+    postalCode: z.string().regex(/^\d{10}$/, "کد پستی باید ۱۰ رقم باشد").optional().or(z.literal("")),
+    address: z.string().trim().min(5, "آدرس کامل تحویل را وارد کنید"),
     note: z.string().max(500).optional().or(z.literal("")),
     discountCode: z.string().max(50).optional().or(z.literal("")),
     paymentMethod: z.enum(["online", "cod"]),
   });
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا" };
+  const parsed = schema.safeParse(normalizedInput);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا در اطلاعات واردشده" };
 
-  // بررسی موجودی
-  for (const item of cartItems) {
-    if (item.quantity > item.product.stock)
-      return { error: `موجودی «${item.product.name}» کافی نیست (${item.product.stock} عدد موجود است)` };
+  const s = await getSettings();
+  const isCod = parsed.data.paymentMethod === "cod";
+  if (isCod && setting(s, "cod_enabled", "true") === "false") {
+    return { error: "پرداخت در محل در حال حاضر غیرفعال است" };
   }
 
-  const subtotal = cartItems.reduce((s, i) => {
-    const price = i.product.salePrice && i.product.salePrice > 0 ? i.product.salePrice : i.product.price;
-    return s + price * i.quantity;
-  }, 0);
+  for (const item of cartItems) {
+    if (!item.product.active) {
+      return { error: `محصول «${item.product.name}» در حال حاضر غیرفعال است` };
+    }
+    if (item.quantity > item.product.stock) {
+      return { error: `موجودی «${item.product.name}» کافی نیست (${item.product.stock} عدد موجود است)` };
+    }
+  }
+
+  const subtotal = cartItems.reduce((sum, i) => sum + cartItemPrice(i.product) * i.quantity, 0);
 
   const discount = await applyDiscount(parsed.data.discountCode ?? "", subtotal);
   if (!discount.ok) return { error: discount.error };
   const ship = await shippingFee(subtotal);
-  const total = subtotal - discount.amount + ship.fee;
+  const total = Math.max(0, subtotal - discount.amount + ship.fee);
 
-  // شماره سفارش (اتمی — بدون رقابت بین دو سفارش همزمان)
   const rows = await db.$queryRaw<{ value: string }[]>`
     INSERT INTO "Setting" (id, key, value)
     VALUES (gen_random_uuid()::text, 'order_counter', '1000')
@@ -302,84 +445,98 @@ export async function createOrder(input: OrderInput) {
   `;
   const orderNumber = rows[0]?.value ?? "1000";
 
-  const isCod = parsed.data.paymentMethod === "cod";
+  let order;
+  try {
+    order = await db.$transaction(async (tx) => {
+      // کاهش اتمیک موجودی برای COD قبل از ساخت سفارش
+      if (isCod) {
+        for (const item of cartItems) {
+          const updated = await tx.$executeRaw`
+            UPDATE "Product" SET stock = stock - ${item.quantity}
+            WHERE id = ${item.productId}::text AND active = true AND stock >= ${item.quantity}
+          `;
+          if (updated === 0) {
+            throw new Error(`موجودی «${item.product.name}» کافی نیست`);
+          }
+        }
+      }
 
-  const order = await db.order.create({
-    data: {
-      orderNumber,
-      status: isCod ? "PAID" : "PENDING",
-      subtotal,
-      discount: discount.amount,
-      shippingCost: ship.fee,
-      total,
-      customerName: parsed.data.name,
-      customerPhone: parsed.data.phone,
-      customerEmail: parsed.data.email || null,
-      address: parsed.data.address || null,
-      note: parsed.data.note || null,
-      paymentGateway: isCod ? "cod" : "simulation",
-      userId: session?.id ?? null,
-      items: {
-        create: cartItems.map((i) => ({
-          productId: i.product.id,
-          productName: i.product.name,
-          price:
-            i.product.salePrice && i.product.salePrice > 0
-              ? i.product.salePrice
-              : i.product.price,
-          quantity: i.quantity,
-        })),
-      },
-    },
-  });
+      // مصرف اتمیک کد تخفیف با بررسی سقف استفاده
+      if (discount.ok && discount.codeId) {
+        const used = await tx.$executeRaw`
+          UPDATE "DiscountCode"
+          SET "usedCount" = "usedCount" + 1
+          WHERE id = ${discount.codeId}::text
+            AND active = true
+            AND ("usageLimit" IS NULL OR "usedCount" < "usageLimit")
+        `;
+        if (used === 0) {
+          throw new Error("ظرفیت کد تخفیف تکمیل شده یا نامعتبر است");
+        }
+      }
 
-  // مصرف کد تخفیف
-  if (discount.ok && discount.codeId) {
-    await db.discountCode.update({
-      where: { id: discount.codeId },
-      data: { usedCount: { increment: 1 } },
+      const created = await tx.order.create({
+        data: {
+          orderNumber,
+          status: isCod ? "PAID" : "PENDING",
+          subtotal,
+          discount: discount.amount,
+          discountCode: discount.code || null,
+          shippingCost: ship.fee,
+          total,
+          customerName: parsed.data.name,
+          customerPhone: parsed.data.phone,
+          customerEmail: parsed.data.email || null,
+          province: parsed.data.province || null,
+          city: parsed.data.city || null,
+          postalCode: parsed.data.postalCode || null,
+          address: parsed.data.address,
+          note: parsed.data.note || null,
+          paymentGateway: isCod ? "cod" : "simulation",
+          paidAt: isCod ? new Date() : null,
+          userId: session.id,
+          items: {
+            create: cartItems.map((i) => ({
+              productId: i.product.id,
+              productName: i.product.name,
+              price: cartItemPrice(i.product),
+              quantity: i.quantity,
+            })),
+          },
+          statusHistory: {
+            create: {
+              toStatus: isCod ? "PAID" : "PENDING",
+              note: isCod ? "ثبت سفارش با پرداخت در محل" : "ثبت سفارش در انتظار پرداخت آنلاین",
+              changedBy: parsed.data.name,
+            },
+          },
+        },
+      });
+
+      await tx.cartItem.deleteMany({ where: { OR: orFilters } });
+      return created;
     });
+  } catch (e) {
+    return { error: (e as Error).message || "خطا در ثبت سفارش" };
   }
 
-  // حذف سبد خرید
-  const deleteFilters: Record<string, string>[] = [];
-  if (session?.id) deleteFilters.push({ userId: session.id });
-  if (cartSession) deleteFilters.push({ sessionId: cartSession });
-  if (deleteFilters.length > 0) {
-    await db.cartItem.deleteMany({ where: { OR: deleteFilters } });
-  }
+  // پاک‌سازی کوکی کد تخفیف پس از ثبت سفارش
+  const cookieStore = await cookies();
+  cookieStore.delete(COUPON_COOKIE);
 
-  // اعلان‌ها
-  if (session?.id) {
-    await notify(
-      session.id,
-      "سفارش شما ثبت شد ✅",
-      `سفارش #${orderNumber} با موفقیت ثبت شد. وضعیت آن را از حساب کاربری دنبال کنید.`,
-      "ORDER",
-      order.id
-    );
-  }
+  await notify(
+    session.id,
+    "سفارش شما ثبت شد ✅",
+    `سفارش #${orderNumber} با موفقیت ثبت شد. وضعیت آن را از حساب کاربری دنبال کنید.`,
+    "ORDER",
+    order.id
+  );
   await notifyAdmins(
     "سفارش جدید 🛒",
     `سفارش #${orderNumber} از ${parsed.data.name} ثبت شد (${total.toLocaleString("fa-IR")} تومان).`,
     "ORDER",
     order.id
   );
-
-  // کاهش موجودی (برای پرداخت در محل همین حالا، برای آنلاین بعد از پرداخت)
-  if (isCod) {
-    await db.$transaction(async (tx) => {
-      for (const item of cartItems) {
-        const updated = await tx.$executeRaw`
-          UPDATE "Product" SET stock = stock - ${item.quantity}
-          WHERE id = ${item.productId}::text AND stock >= ${item.quantity}
-        `;
-        if (updated === 0) {
-          throw new Error(`موجودی «${item.product.name}» کافی نیست`);
-        }
-      }
-    });
-  }
 
   revalidatePath("/", "layout");
 
@@ -390,43 +547,58 @@ export async function createOrder(input: OrderInput) {
 }
 
 export async function payOrder(orderId: string) {
+  const session = await requireUser(`/payment/${orderId}`);
   const order = await db.order.findUnique({
     where: { id: orderId },
     include: { items: true },
   });
   if (!order) return { error: "سفارش یافت نشد" };
-  if (order.status !== "PENDING") redirect(`/payment/result?order=${order.orderNumber}&status=success`);
+  if (order.userId !== session.id && session.role !== "ADMIN") {
+    return { error: "دسترسی غیرمجاز به این سفارش" };
+  }
+  if (order.status === "PAID" || order.status === "SHIPPED" || order.status === "DELIVERED") {
+    redirect(`/payment/result?order=${order.orderNumber}&status=success`);
+  }
+  if (order.status !== "PENDING") {
+    return { error: "این سفارش قابل پرداخت نیست" };
+  }
 
-  // پرداخت آزمایشی (محل اتصال درگاه واقعی)
   const gateway = getActiveGateway();
   const result = await gateway.verifyPayment(order, { status: "ok" });
   if (!result.ok) return { error: result.error ?? "پرداخت ناموفق بود" };
 
-  await db.order.update({
-    where: { id: order.id },
-    data: { status: "PAID", paymentRef: result.ref },
-  });
-
-  // کاهش موجودی با تراکنش اتمیک برای جلوگیری از race condition
-  await db.$transaction(async (tx) => {
-    for (const item of order.items) {
-      if (item.productId) {
-        // ابتدا بررسی موجودی کافی
-        const product = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!product || product.stock < item.quantity) {
-          throw new Error(`موجودی «${item.productName}» کافی نیست`);
-        }
-        // کاهش اتمیک با شرط
-        const updated = await tx.$executeRaw`
-          UPDATE "Product" SET stock = stock - ${item.quantity}
-          WHERE id = ${item.productId}::text AND stock >= ${item.quantity}
-        `;
-        if (updated === 0) {
-          throw new Error(`موجودی «${item.productName}» کافی نیست`);
+  try {
+    await db.$transaction(async (tx) => {
+      for (const item of order.items) {
+        if (item.productId) {
+          const updated = await tx.$executeRaw`
+            UPDATE "Product" SET stock = stock - ${item.quantity}
+            WHERE id = ${item.productId}::text AND stock >= ${item.quantity}
+          `;
+          if (updated === 0) {
+            throw new Error(`موجودی «${item.productName}» کافی نیست`);
+          }
         }
       }
-    }
-  });
+
+      await tx.order.update({
+        where: { id: order.id },
+        data: { status: "PAID", paymentRef: result.ref, paidAt: new Date() },
+      });
+
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: order.id,
+          fromStatus: "PENDING",
+          toStatus: "PAID",
+          note: `پرداخت آنلاین با کد پیگیری ${result.ref ?? "-"}`,
+          changedBy: session.name,
+        },
+      });
+    });
+  } catch (e) {
+    return { error: (e as Error).message || "خطا در تایید پرداخت" };
+  }
 
   if (order.userId) {
     await notify(
@@ -439,12 +611,13 @@ export async function payOrder(orderId: string) {
   }
 
   revalidatePath("/", "layout");
+  revalidatePath("/account/orders");
+  revalidatePath(`/account/orders/${order.id}`);
   redirect(`/payment/result?order=${order.orderNumber}&status=success`);
 }
 
 export async function checkDiscount(code: string, subtotal: number) {
-  const result = await applyDiscount(code, subtotal);
-  return result;
+  return applyDiscount(code, subtotal);
 }
 
 // ---------------- کد تخفیف در سبد ----------------
@@ -458,7 +631,7 @@ export async function applyCartCoupon(code: string) {
   const result = await applyDiscount(code, subtotal);
   if (!result.ok) return { error: result.error };
   const store = await cookies();
-  store.set(COUPON_COOKIE, code.trim().toUpperCase(), {
+  store.set(COUPON_COOKIE, result.code, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -466,7 +639,7 @@ export async function applyCartCoupon(code: string) {
   });
   revalidatePath("/cart");
   revalidatePath("/checkout");
-  return { ok: true, amount: result.amount, description: result.description };
+  return { ok: true, amount: result.amount, description: result.description, code: result.code };
 }
 
 export async function clearCartCoupon() {
@@ -483,6 +656,25 @@ export async function markNotificationsRead() {
   const session = await requireUser();
   await db.notification.updateMany({ where: { userId: session.id, read: false }, data: { read: true } });
   revalidatePath("/account/notifications");
+  revalidatePath("/admin/notifications");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function markNotificationRead(id: string) {
+  const session = await requireUser();
+  await db.notification.updateMany({ where: { id, userId: session.id }, data: { read: true } });
+  revalidatePath("/account/notifications");
+  revalidatePath("/admin/notifications");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function clearReadNotifications() {
+  const session = await requireUser();
+  await db.notification.deleteMany({ where: { userId: session.id, read: true } });
+  revalidatePath("/account/notifications");
+  revalidatePath("/admin/notifications");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -491,6 +683,7 @@ export async function deleteNotification(id: string) {
   const session = await requireUser();
   await db.notification.deleteMany({ where: { id, userId: session.id } });
   revalidatePath("/account/notifications");
+  revalidatePath("/admin/notifications");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -498,7 +691,9 @@ export async function deleteNotification(id: string) {
 // ---------------- علاقه‌مندی‌ها ----------------
 
 export async function toggleWishlist(productId: string) {
-  const session = await requireUser();
+  const session = await getSession();
+  if (!session) return { error: "برای افزودن به علاقه‌مندی‌ها وارد حساب کاربری شوید", requireAuth: true };
+
   const product = await db.product.findUnique({ where: { id: productId } });
   if (!product) return { error: "محصول یافت نشد" };
 
@@ -506,15 +701,60 @@ export async function toggleWishlist(productId: string) {
     where: { userId_productId: { userId: session.id, productId } },
   });
 
+  let wished = false;
   if (existing) {
     await db.wishlistItem.delete({ where: { id: existing.id } });
+    wished = false;
   } else {
     await db.wishlistItem.create({ data: { userId: session.id, productId } });
+    wished = true;
   }
 
   revalidatePath("/", "layout");
+  revalidatePath("/account/wishlist");
   revalidatePath(`/products/${product.slug}`);
+  return { ok: true, wished };
+}
+
+export async function clearWishlist() {
+  const session = await requireUser();
+  await db.wishlistItem.deleteMany({ where: { userId: session.id } });
+  revalidatePath("/account/wishlist");
+  revalidatePath("/", "layout");
   return { ok: true };
+}
+
+export async function addAllWishlistToCart() {
+  const session = await requireUser();
+  const items = await db.wishlistItem.findMany({
+    where: { userId: session.id },
+    include: { product: true },
+  });
+  let added = 0;
+  let skipped = 0;
+  for (const w of items) {
+    if (!w.product.active || w.product.stock <= 0) {
+      skipped++;
+      continue;
+    }
+    const existing = await db.cartItem.findFirst({
+      where: { userId: session.id, productId: w.productId },
+    });
+    if (existing) {
+      await db.cartItem.update({
+        where: { id: existing.id },
+        data: { quantity: Math.min(existing.quantity + 1, w.product.stock) },
+      });
+    } else {
+      await db.cartItem.create({
+        data: { userId: session.id, productId: w.productId, quantity: 1 },
+      });
+    }
+    added++;
+  }
+  revalidatePath("/", "layout");
+  revalidatePath("/cart");
+  return { ok: true, added, skipped };
 }
 
 // ---------------- دفترچه آدرس ----------------
@@ -525,11 +765,11 @@ export async function saveAddress(formData: FormData) {
   const data = {
     title: String(formData.get("title") ?? "").trim(),
     receiverName: String(formData.get("receiverName") ?? "").trim(),
-    receiverPhone: String(formData.get("receiverPhone") ?? "").trim(),
+    receiverPhone: toEnDigits(String(formData.get("receiverPhone") ?? "").trim()),
     province: String(formData.get("province") ?? "").trim(),
     city: String(formData.get("city") ?? "").trim(),
     address: String(formData.get("address") ?? "").trim(),
-    postalCode: String(formData.get("postalCode") ?? "").trim(),
+    postalCode: toEnDigits(String(formData.get("postalCode") ?? "").trim()),
     isDefault: formData.get("isDefault") === "on",
   };
 
@@ -537,8 +777,8 @@ export async function saveAddress(formData: FormData) {
     title: z.string().min(2, "عنوان آدرس حداقل ۲ حرف باشد"),
     receiverName: z.string().min(2, "نام گیرنده حداقل ۲ حرف باشد"),
     receiverPhone: z.string().regex(/^09\d{9}$/, "شماره موبایل معتبر نیست"),
-    province: z.string().min(2, "استان را وارد کنید"),
-    city: z.string().min(2, "شهر را وارد کنید"),
+    province: z.string().min(2, "استان را انتخاب کنید"),
+    city: z.string().min(2, "شهر را انتخاب کنید"),
     address: z.string().min(5, "آدرس کامل وارد کنید"),
     postalCode: z.string().regex(/^\d{10}$/, "کد پستی ۱۰ رقم است").optional().or(z.literal("")),
     isDefault: z.boolean().default(false),
@@ -548,31 +788,53 @@ export async function saveAddress(formData: FormData) {
 
   const { isDefault, ...fields } = parsed.data;
 
-  if (id) {
-    const existing = await db.address.findFirst({ where: { id, userId: session.id } });
-    if (!existing) return { error: "آدرس یافت نشد" };
-    if (isDefault) {
-      await db.address.updateMany({ where: { userId: session.id }, data: { isDefault: false } });
+  await db.$transaction(async (tx) => {
+    if (id) {
+      const existing = await tx.address.findFirst({ where: { id, userId: session.id } });
+      if (!existing) throw new Error("آدرس یافت نشد");
+      if (isDefault) {
+        await tx.address.updateMany({ where: { userId: session.id }, data: { isDefault: false } });
+      }
+      await tx.address.update({ where: { id }, data: { ...fields, isDefault } });
+    } else {
+      const count = await tx.address.count({ where: { userId: session.id } });
+      const makeDefault = isDefault || count === 0;
+      if (makeDefault) {
+        await tx.address.updateMany({ where: { userId: session.id }, data: { isDefault: false } });
+      }
+      await tx.address.create({
+        data: { ...fields, userId: session.id, isDefault: makeDefault },
+      });
     }
-    await db.address.update({ where: { id }, data: { ...fields, isDefault } });
-  } else {
-    if (isDefault) {
-      await db.address.updateMany({ where: { userId: session.id }, data: { isDefault: false } });
-    }
-    const count = await db.address.count({ where: { userId: session.id } });
-    await db.address.create({
-      data: { ...fields, userId: session.id, isDefault: isDefault || count === 0 },
-    });
-  }
+  });
 
   revalidatePath("/account/addresses");
+  revalidatePath("/account");
+  revalidatePath("/checkout");
   return { ok: true };
 }
 
 export async function deleteAddress(id: string) {
   const session = await requireUser();
-  await db.address.deleteMany({ where: { id, userId: session.id } });
+  const target = await db.address.findFirst({ where: { id, userId: session.id } });
+  if (!target) return { error: "آدرس یافت نشد" };
+
+  await db.$transaction(async (tx) => {
+    await tx.address.delete({ where: { id: target.id } });
+    if (target.isDefault) {
+      const next = await tx.address.findFirst({
+        where: { userId: session.id },
+        orderBy: { createdAt: "desc" },
+      });
+      if (next) {
+        await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
+      }
+    }
+  });
+
   revalidatePath("/account/addresses");
+  revalidatePath("/account");
+  revalidatePath("/checkout");
   return { ok: true };
 }
 
@@ -585,22 +847,27 @@ export async function setDefaultAddress(id: string) {
     db.address.update({ where: { id }, data: { isDefault: true } }),
   ]);
   revalidatePath("/account/addresses");
+  revalidatePath("/account");
   revalidatePath("/checkout");
   return { ok: true };
 }
 
-// ---------------- پروفایل ----------------
+// ---------------- پروفایل و تنظیمات اعلان ----------------
 
 export async function updateProfile(formData: FormData) {
   const session = await requireUser();
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const phone = String(formData.get("phone") ?? "").trim();
+  const phone = toEnDigits(String(formData.get("phone") ?? "").trim());
 
   const schema = z.object({
     name: z.string().min(2, "نام حداقل ۲ حرف باشد"),
     email: z.string().email("ایمیل معتبر نیست"),
-    phone: z.string().regex(/^09\d{9}$/, "شماره موبایل معتبر نیست (مثال: 09121234567)"),
+    phone: z
+      .string()
+      .regex(/^09\d{9}$/, "شماره موبایل معتبر نیست (مثال: 09121234567)")
+      .optional()
+      .or(z.literal("")),
   });
   const parsed = schema.safeParse({ name, email, phone });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا" };
@@ -608,9 +875,31 @@ export async function updateProfile(formData: FormData) {
   const dup = await db.user.findFirst({ where: { email: parsed.data.email, id: { not: session.id } } });
   if (dup) return { error: "این ایمیل قبلاً ثبت شده است" };
 
-  await db.user.update({ where: { id: session.id }, data: parsed.data });
+  await db.user.update({
+    where: { id: session.id },
+    data: { name: parsed.data.name, email: parsed.data.email, phone: parsed.data.phone || null },
+  });
   revalidatePath("/account");
+  revalidatePath("/account/profile");
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function updateNotificationPreferences(prefs: {
+  emailNotifications: boolean;
+  orderNotifications: boolean;
+  promoNotifications: boolean;
+}) {
+  const session = await requireUser();
+  await db.user.update({
+    where: { id: session.id },
+    data: {
+      emailNotifications: Boolean(prefs.emailNotifications),
+      orderNotifications: Boolean(prefs.orderNotifications),
+      promoNotifications: Boolean(prefs.promoNotifications),
+    },
+  });
+  revalidatePath("/account/profile");
   return { ok: true };
 }
 
@@ -625,26 +914,24 @@ export async function changePassword(formData: FormData) {
 
   const user = await db.user.findUnique({ where: { id: session.id } });
   if (!user) return { error: "کاربر یافت نشد" };
-  if (!user.password) return { error: "حساب شما با گوگل ساخته شده. رمز عبور قابل تغییر نیست." };
-  if (!(await bcrypt.compare(current, user.password))) return { error: "رمز فعلی اشتباه است" };
 
-  await db.user.update({ where: { id: session.id }, data: { password: await bcrypt.hash(newPassword, 10) } });
-  return { ok: true };
-}
+  if (user.password) {
+    if (!(await bcrypt.compare(current, user.password))) return { error: "رمز فعلی اشتباه است" };
+  }
 
-// ---------------- نظرات من ----------------
-
-export async function deleteMyReview(id: string) {
-  const session = await requireUser();
-  await db.review.deleteMany({ where: { id, userId: session.id } });
-  revalidatePath("/account/reviews");
-  revalidatePath("/", "layout");
+  const updated = await db.user.update({
+    where: { id: session.id },
+    data: { password: await bcrypt.hash(newPassword, 10), tokenVersion: { increment: 1 } },
+    select: { id: true, role: true, tokenVersion: true },
+  });
+  await createSession(updated.id, updated.role, updated.tokenVersion);
+  revalidatePath("/account/profile");
   return { ok: true };
 }
 
 // ---------------- سفارش: لغو و تکرار ----------------
 
-export async function cancelOrder(orderId: string) {
+export async function cancelOrder(orderId: string, reason = "") {
   const session = await requireUser();
   const order = await db.order.findFirst({
     where: { id: orderId, userId: session.id },
@@ -653,42 +940,74 @@ export async function cancelOrder(orderId: string) {
   if (!order) return { error: "سفارش یافت نشد" };
   if (!["PENDING", "PAID"].includes(order.status)) return { error: "این سفارش قابل لغو نیست" };
 
+  // موجودی فقط زمانی کم شده که سفارش پرداخت شده (PAID) یا پرداخت در محل (cod) بوده باشد
+  const shouldRestoreStock = order.status === "PAID" || order.paymentGateway === "cod";
+  const cleanReason = reason.trim().slice(0, 300) || null;
+
   await db.$transaction(async (tx) => {
-    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
-    for (const item of order.items) {
-      if (item.productId) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        });
+    await tx.order.update({
+      where: { id: order.id },
+      data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: cleanReason },
+    });
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: "CANCELLED",
+        note: cleanReason ? `لغو توسط مشتری: ${cleanReason}` : "لغو توسط مشتری",
+        changedBy: session.name,
+      },
+    });
+    if (shouldRestoreStock) {
+      for (const item of order.items) {
+        if (item.productId) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
       }
     }
   });
 
+  await notifyAdmins(
+    `لغو سفارش #${order.orderNumber} ❌`,
+    `${session.name} سفارش #${order.orderNumber} را لغو کرد.${cleanReason ? ` دلیل: ${cleanReason}` : ""}`,
+    "STATUS",
+    order.id
+  );
+
   revalidatePath("/", "layout");
   revalidatePath("/account/orders");
   revalidatePath(`/account/orders/${order.id}`);
+  revalidatePath("/admin/orders");
   return { ok: true };
 }
 
 export async function reorder(orderId: string) {
-  const session = await getSession();
-  const cartSession = await getOrCreateCartSession();
-  const order = await db.order.findUnique({
-    where: { id: orderId },
+  const session = await requireUser("/account/orders");
+  const order = await db.order.findFirst({
+    where: { id: orderId, userId: session.id },
     include: { items: true },
   });
   if (!order) return { error: "سفارش یافت نشد" };
 
+  let addedCount = 0;
+  let skippedCount = 0;
+
   for (const item of order.items) {
-    if (!item.productId) continue;
+    if (!item.productId) {
+      skippedCount++;
+      continue;
+    }
     const product = await db.product.findUnique({ where: { id: item.productId } });
-    if (!product || !product.active || product.stock === 0) continue;
+    if (!product || !product.active || product.stock <= 0) {
+      skippedCount++;
+      continue;
+    }
 
     const existing = await db.cartItem.findFirst({
-      where: session
-        ? { userId: session.id, productId: item.productId }
-        : { sessionId: cartSession, productId: item.productId },
+      where: { userId: session.id, productId: item.productId },
     });
     const qty = Math.min(item.quantity, product.stock);
     if (existing) {
@@ -701,104 +1020,225 @@ export async function reorder(orderId: string) {
         data: {
           productId: item.productId,
           quantity: qty,
-          userId: session?.id ?? null,
-          sessionId: session ? null : cartSession,
+          userId: session.id,
         },
       });
     }
+    addedCount++;
   }
 
   revalidatePath("/", "layout");
-  redirect("/cart");
+  revalidatePath("/cart");
+  if (addedCount === 0) {
+    return { error: "متأسفانه هیچ‌کدام از کالاهای این سفارش در حال حاضر موجود نیستند" };
+  }
+  return { ok: true, addedCount, skippedCount };
+}
+
+// ---------------- تیکت‌های پشتیبانی ----------------
+
+export async function createSupportTicket(formData: FormData) {
+  const session = await requireUser("/account/tickets");
+  const subject = String(formData.get("subject") ?? "").trim();
+  const department = String(formData.get("department") ?? "OTHER") as TicketDepartment;
+  const priority = String(formData.get("priority") ?? "NORMAL") as TicketPriority;
+  const orderId = String(formData.get("orderId") ?? "").trim() || null;
+  const message = String(formData.get("message") ?? "").trim();
+
+  if (subject.length < 3 || subject.length > 150) return { error: "موضوع تیکت بین ۳ تا ۱۵۰ کاراکتر باشد" };
+  if (message.length < 5 || message.length > 2000) return { error: "متن پیام حداقل ۵ کاراکتر باشد" };
+  if (!["ORDER", "PAYMENT", "TECHNICAL", "OTHER"].includes(department)) return { error: "دپارتمان نامعتبر است" };
+  if (!["LOW", "NORMAL", "HIGH"].includes(priority)) return { error: "اولویت نامعتبر است" };
+
+  if (orderId) {
+    const owned = await db.order.findFirst({ where: { id: orderId, userId: session.id }, select: { id: true } });
+    if (!owned) return { error: "سفارش انتخاب‌شده معتبر نیست" };
+  }
+
+  const count = await db.supportTicket.count();
+  const ticketNumber = `TK-${1001 + count + Math.floor(Math.random() * 9)}`;
+
+  const ticket = await db.supportTicket.create({
+    data: {
+      ticketNumber,
+      userId: session.id,
+      orderId,
+      subject,
+      department,
+      priority,
+      status: "OPEN",
+      messages: {
+        create: {
+          senderId: session.id,
+          isAdmin: false,
+          message,
+        },
+      },
+    },
+  });
+
+  await notifyAdmins(
+    `تیکت پشتیبانی جدید #${ticketNumber} 🎫`,
+    `${session.name}: ${subject}`,
+    "TICKET"
+  );
+
+  revalidatePath("/account/tickets");
+  revalidatePath("/admin/tickets");
+  return { ok: true, id: ticket.id };
+}
+
+export async function replyToMyTicket(ticketId: string, message: string) {
+  const session = await requireUser("/account/tickets");
+  const trimmed = message.trim();
+  if (trimmed.length < 2 || trimmed.length > 2000) return { error: "متن پاسخ معتبر نیست" };
+
+  const ticket = await db.supportTicket.findFirst({ where: { id: ticketId, userId: session.id } });
+  if (!ticket) return { error: "تیکت یافت نشد" };
+
+  await db.$transaction([
+    db.ticketMessage.create({
+      data: { ticketId: ticket.id, senderId: session.id, isAdmin: false, message: trimmed },
+    }),
+    db.supportTicket.update({
+      where: { id: ticket.id },
+      data: { status: "OPEN" },
+    }),
+  ]);
+
+  await notifyAdmins(
+    `پاسخ مشتری در تیکت #${ticket.ticketNumber}`,
+    `${session.name} پیام جدیدی در تیکت «${ticket.subject}» ارسال کرد.`,
+    "TICKET"
+  );
+
+  revalidatePath(`/account/tickets/${ticket.id}`);
+  revalidatePath("/account/tickets");
+  revalidatePath("/admin/tickets");
+  revalidatePath(`/admin/tickets/${ticket.id}`);
+  return { ok: true };
+}
+
+export async function closeMyTicket(ticketId: string) {
+  const session = await requireUser("/account/tickets");
+  const ticket = await db.supportTicket.findFirst({ where: { id: ticketId, userId: session.id } });
+  if (!ticket) return { error: "تیکت یافت نشد" };
+  await db.supportTicket.update({ where: { id: ticket.id }, data: { status: "CLOSED" } });
+  revalidatePath(`/account/tickets/${ticket.id}`);
+  revalidatePath("/account/tickets");
+  revalidatePath("/admin/tickets");
+  return { ok: true };
+}
+
+// ---------------- فرم تماس با ما ----------------
+
+export async function submitContactMessage(formData: FormData) {
+  const name = String(formData.get("name") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!checkRateLimit("contact", email || "anon", 3, 300_000)) {
+    return { error: "تعداد پیام‌های ارسالی شما در این بازه زیاد است. لطفاً کمی بعد دوباره تلاش کنید." };
+  }
+  const phone = toEnDigits(String(formData.get("phone") ?? "").trim());
+  const subject = String(formData.get("subject") ?? "").trim();
+  const message = String(formData.get("message") ?? "").trim();
+
+  const schema = z.object({
+    name: z.string().min(2, "نام حداقل ۲ حرف باشد"),
+    email: z.string().email("ایمیل معتبر نیست"),
+    phone: z.string().max(20).optional().or(z.literal("")),
+    subject: z.string().min(3, "موضوع حداقل ۳ حرف باشد").max(150),
+    message: z.string().min(10, "پیام حداقل ۱۰ کاراکتر باشد").max(2000),
+  });
+  const parsed = schema.safeParse({ name, email, phone, subject, message });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "خطا در اطلاعات واردشده" };
+
+  await db.contactMessage.create({
+    data: {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone || null,
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+    },
+  });
+
+  await notifyAdmins("پیام تماس جدید ✉️", `${parsed.data.name} پیامی با موضوع «${parsed.data.subject}» ارسال کرد.`, "INFO");
+  revalidatePath("/admin/messages");
+  return { ok: true };
 }
 
 // ---------------- بازیابی رمز عبور ----------------
 
 export async function resetPasswordRequest(email: string) {
-  const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  // همیشه پیام موفقیت نشان بده (برای جلوگیری از enumerate emails)
-  if (!user) return { ok: true, message: "اگر ایمیل شما در سیستم ثبت شده باشد، کد بازیابی ارسال شد." };
-
-  const token = crypto.randomUUID().replace(/-/g, "").slice(0, 32).toUpperCase();
-  const expires = Date.now() + 15 * 60_000; // ۱۵ دقیقه
-
-  // ذخیره با کلید مستقیم توکن برای جستجوی O(1)
-  await db.setting.upsert({
-    where: { key: `reset_token:${token}` },
-    update: { value: JSON.stringify({ userId: user.id, expires }) },
-    create: { key: `reset_token:${token}`, value: JSON.stringify({ userId: user.id, expires }) },
-  });
-
-  // حذف توکن‌های قبلی این کاربر
-  const oldTokens = await db.setting.findMany({
-    where: { key: { startsWith: "reset_token:" } },
-  });
-  for (const row of oldTokens) {
-    try {
-      const data = JSON.parse(row.value) as { userId: string };
-      if (data.userId === user.id) {
-        await db.setting.delete({ where: { key: row.key } });
-      }
-    } catch { /* skip */ }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    return { error: "ایمیل معتبر وارد کنید" };
   }
 
-  // ارسال ایمیل با کد بازیابی
-  const { sendEmail, resetPasswordEmailHtml } = await import("@/lib/email");
-  await sendEmail(user.email, "بازیابی رمز عبور", resetPasswordEmailHtml(user.name, token));
+  const uniformMessage = "اگر ایمیل شما در سیستم ثبت شده باشد، کد و لینک بازیابی به ایمیلتان ارسال شد.";
+  const user = await db.user.findUnique({ where: { email: cleanEmail } });
+  if (!user) return { ok: true, message: uniformMessage };
 
-  return { ok: true, message: "کد بازیابی ارسال شد." };
+  // محدودیت نرخ درخواست: ۱ درخواست در دقیقه
+  const recent = await db.passwordResetToken.findFirst({
+    where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 60_000) } },
+  });
+  if (recent) {
+    return { error: "لطفاً ۱ دقیقه صبر کنید و سپس دوباره درخواست دهید." };
+  }
+
+  // اول توکن‌های قدیمی حذف می‌شوند، سپس توکن جدید ساخته می‌شود!
+  await db.passwordResetToken.deleteMany({ where: { userId: user.id } });
+
+  const token = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
+  const expiresAt = new Date(Date.now() + 15 * 60_000);
+
+  await db.passwordResetToken.create({
+    data: { userId: user.id, token, expiresAt },
+  });
+
+  const { sendEmail, resetPasswordEmailHtml } = await import("@/lib/email");
+  const html = await resetPasswordEmailHtml(user.name, token);
+  const sent = await sendEmail(user.email, "بازیابی رمز عبور", html).catch(() => false);
+
+  if (!sent && process.env.NODE_ENV !== "production") {
+    return {
+      ok: true,
+      message: `${uniformMessage} (حالت توسعه بدون SMTP — کد بازیابی: ${token})`,
+    };
+  }
+
+  return { ok: true, message: uniformMessage };
 }
 
 export async function resetPasswordConfirm(token: string, newPassword: string) {
   if (newPassword.length < 6) return { error: "رمز جدید حداقل ۶ حرف باشد" };
 
   const trimmedToken = token.trim().toUpperCase();
-
-  // Rate limiting بر اساس توکن — ذخیره در دیتابیس
-  const RATE_LIMIT = 5;
-  const RATE_WINDOW = 60_000;
-  const rateKey = `reset_rate:${trimmedToken.slice(0, 16)}`;
-  const rateRow = await db.setting.findUnique({ where: { key: rateKey } });
-  const now = Date.now();
-  let rateData = { count: 0, resetAt: now + RATE_WINDOW };
-  if (rateRow) {
-    try {
-      rateData = JSON.parse(rateRow.value);
-    } catch { /* reset */ }
-  }
-  if (now <= rateData.resetAt && rateData.count >= RATE_LIMIT) {
+  if (!trimmedToken) return { error: "کد بازیابی را وارد کنید" };
+  if (!checkRateLimit("reset_confirm", trimmedToken.slice(0, 12), 5, 60_000)) {
     return { error: "تعداد تلاش‌ها زیاد است. لطفاً ۱ دقیقه صبر کنید." };
   }
-  if (now > rateData.resetAt) {
-    rateData = { count: 1, resetAt: now + RATE_WINDOW };
-  } else {
-    rateData.count++;
-  }
-  await db.setting.upsert({
-    where: { key: rateKey },
-    update: { value: JSON.stringify(rateData) },
-    create: { key: rateKey, value: JSON.stringify(rateData) },
-  });
 
-  // جستجوی O(1) با کلید مستقیم توکن
-  const row = await db.setting.findUnique({ where: { key: `reset_token:${trimmedToken}` } });
-  if (!row) return { error: "کد بازیابی نامعتبر یا منقضی شده است." };
-
-  try {
-    const data = JSON.parse(row.value) as { userId: string; expires: number };
-    if (Date.now() > data.expires) {
-      await db.setting.delete({ where: { key: row.key } });
-      return { error: "کد بازیابی منقضی شده است." };
-    }
-    await db.user.update({
-      where: { id: data.userId },
-      data: { password: await bcrypt.hash(newPassword, 10) },
-    });
-    await db.setting.delete({ where: { key: row.key } });
-    // حذف rate limit
-    await db.setting.delete({ where: { key: rateKey } }).catch(() => {});
-    return { ok: true };
-  } catch {
-    return { error: "کد بازیابی نامعتبر است." };
+  const record = await db.passwordResetToken.findUnique({ where: { token: trimmedToken } });
+  if (!record || record.usedAt) {
+    return { error: "کد بازیابی نامعتبر یا قبلاً استفاده شده است." };
   }
+  if (record.expiresAt < new Date()) {
+    await db.passwordResetToken.delete({ where: { id: record.id } });
+    return { error: "کد بازیابی منقضی شده است. دوباره درخواست دهید." };
+  }
+
+  await db.$transaction([
+    db.user.update({
+      where: { id: record.userId },
+      data: { password: await bcrypt.hash(newPassword, 10), tokenVersion: { increment: 1 } },
+    }),
+    db.passwordResetToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    }),
+  ]);
+
+  return { ok: true };
 }

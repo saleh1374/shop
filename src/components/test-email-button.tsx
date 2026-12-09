@@ -1,45 +1,51 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/toast-provider";
+import { MailIcon } from "@/components/icons";
 
-export default function TestEmailButton() {
-  const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
-  const [message, setMessage] = useState("");
+export default function TestEmailButton({ defaultEmail = "" }: { defaultEmail?: string }) {
+  const { toast } = useToast();
+  const [to, setTo] = useState(defaultEmail);
+  const [loading, setLoading] = useState(false);
 
-  async function handleTest() {
-    setStatus("loading");
-    setMessage("");
+  const sendTest = async () => {
+    setLoading(true);
     try {
-      const res = await fetch("/api/admin/test-email", { method: "POST" });
+      const res = await fetch("/api/admin/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
       const data = await res.json();
-      if (res.ok) {
-        setStatus("ok");
-        setMessage(data.message);
-      } else {
-        setStatus("error");
-        setMessage(data.error);
-      }
+      if (!res.ok) toast(data.error ?? "خطا در ارسال ایمیل تست", "error");
+      else toast(data.message ?? "ایمیل تست ارسال شد", "success");
     } catch {
-      setStatus("error");
-      setMessage("خطا در ارتباط با سرور");
+      toast("خطا در ارتباط با سرور", "error");
+    } finally {
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="flex items-center gap-3 mt-3">
+    <div className="flex flex-wrap items-center gap-2 pt-2">
+      <input
+        type="email"
+        dir="ltr"
+        value={to}
+        onChange={(e) => setTo(e.target.value)}
+        placeholder="ایمیل گیرنده تست..."
+        className="h-10 px-3 rounded-xl border border-slate-200 text-xs text-left w-60"
+      />
       <button
         type="button"
-        onClick={handleTest}
-        disabled={status === "loading"}
-        className="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition disabled:opacity-60"
+        disabled={loading}
+        onClick={sendTest}
+        className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
       >
-        {status === "loading" ? "در حال ارسال..." : "تست ارسال ایمیل"}
+        <MailIcon className="w-4 h-4" />
+        {loading ? "در حال ارسال..." : "ارسال ایمیل تست"}
       </button>
-      {message && (
-        <span className={`text-xs font-bold ${status === "ok" ? "text-emerald-600" : "text-red-600"}`}>
-          {message}
-        </span>
-      )}
     </div>
   );
 }

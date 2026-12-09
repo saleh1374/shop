@@ -1,5 +1,16 @@
 import { getSettings, setting } from "@/lib/settings";
+import { toEnDigits } from "@/lib/format";
 import Link from "next/link";
+
+function safeHref(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.toString();
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export default async function Footer() {
   const s = await getSettings();
@@ -9,9 +20,13 @@ export default async function Footer() {
   const email = setting(s, "email");
   const address = setting(s, "address");
   const enamadCode = setting(s, "enamad_code");
-  const instagram = setting(s, "instagram");
-  const telegram = setting(s, "telegram");
-  const whatsapp = setting(s, "whatsapp");
+  const instagram = safeHref(setting(s, "instagram"));
+  const telegram = safeHref(setting(s, "telegram"));
+  const whatsapp = safeHref(setting(s, "whatsapp"));
+
+  const enamadHref = enamadCode
+    ? safeHref(enamadCode) ?? `https://trustseal.enamad.ir/?id=${encodeURIComponent(enamadCode)}`
+    : null;
 
   return (
     <footer className="bg-slate-900 text-slate-300 mt-16">
@@ -50,22 +65,41 @@ export default async function Footer() {
           <ul className="space-y-2 text-sm">
             <li><Link href="/products" className="hover:text-white transition">همه محصولات</Link></li>
             <li><Link href="/cart" className="hover:text-white transition">سبد خرید</Link></li>
-            <li><Link href="/account/login" className="hover:text-white transition">حساب کاربری</Link></li>
-            <li><Link href="/account/orders" className="hover:text-white transition">پیگیری سفارش</Link></li>
+            <li><Link href="/account" className="hover:text-white transition">حساب کاربری</Link></li>
+            <li><Link href="/track-order" className="hover:text-white transition">پیگیری سفارش</Link></li>
           </ul>
         </div>
 
         <div>
           <h3 className="font-bold text-white mb-3">اطلاعات تماس</h3>
           <ul className="space-y-2 text-sm text-slate-400">
-            {phone && <li dir="ltr" className="text-right">تلفن: {phone}</li>}
-            {email && <li dir="ltr" className="text-right">ایمیل: {email}</li>}
+            {phone && (
+              <li>
+                تلفن:{" "}
+                <a href={`tel:${toEnDigits(phone).replace(/[^\d+]/g, "")}`} dir="ltr" className="hover:text-white">
+                  {phone}
+                </a>
+              </li>
+            )}
+            {email && (
+              <li>
+                ایمیل:{" "}
+                <a href={`mailto:${email}`} dir="ltr" className="hover:text-white">
+                  {email}
+                </a>
+              </li>
+            )}
             {address && <li>آدرس: {address}</li>}
+            <li>
+              <Link href="/contact" className="text-indigo-400 hover:text-indigo-300 font-bold">
+                فرم تماس با ما ←
+              </Link>
+            </li>
           </ul>
         </div>
 
         <div>
-          <h3 className="font-bold text-white mb-3">قانونی</h3>
+          <h3 className="font-bold text-white mb-3">راهنما و قوانین</h3>
           <ul className="space-y-2 text-sm">
             <li><Link href="/about" className="hover:text-white transition">درباره ما</Link></li>
             <li><Link href="/terms" className="hover:text-white transition">قوانین و مقررات</Link></li>
@@ -75,10 +109,10 @@ export default async function Footer() {
 
         <div>
           <h3 className="font-bold text-white mb-3">اعتماد شما</h3>
-          {enamadCode ? (
-            <div className="bg-white rounded-lg p-2 w-28 h-28 flex items-center justify-center text-xs text-slate-500">
+          {enamadHref ? (
+            <div className="bg-white rounded-lg p-3 w-28 h-28 flex items-center justify-center text-xs text-center">
               <a
-                href={`https://enamad.ir/website/${encodeURIComponent(enamadCode)}`}
+                href={enamadHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-indigo-600 font-bold hover:underline"
@@ -87,17 +121,15 @@ export default async function Footer() {
               </a>
             </div>
           ) : (
-            <div className="bg-slate-800 border border-dashed border-slate-600 rounded-lg p-4 text-xs text-slate-500 leading-5">
+            <div className="bg-slate-800 border border-dashed border-slate-600 rounded-lg p-4 text-xs text-slate-400 leading-5">
               جایگاه نماد اعتماد الکترونیکی (اینماد)
-              <br />
-              <span className="text-slate-400">پس از دریافت نماد، کد آن را در پنل مدیریت وارد کنید.</span>
             </div>
           )}
         </div>
       </div>
       <div className="border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-4 text-center text-xs text-slate-500">
-          تمامی حقوق برای {storeName} محفوظ است. استفاده از مطالب فروشگاه فقط با ذکر منبع مجاز است.
+          تمامی حقوق برای {storeName} محفوظ است.
         </div>
       </div>
     </footer>
