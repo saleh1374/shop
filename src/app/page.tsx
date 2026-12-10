@@ -445,10 +445,10 @@ export default async function HomePage() {
   const isCatalog = cfg.layoutMode === "catalog";
   const isBrand = cfg.layoutMode === "brand";
   const productGridCls = gridClasses(cfg);
-  const imgInset = cfg.imageRadius !== "none";
+  const imgInset = cfg.imageRadiusPx !== "0px";
 
   return (
-    <div>
+    <div className="flex flex-col">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -487,24 +487,27 @@ export default async function HomePage() {
       />
 
       {/* ====================================================================
-          HERO — ۶ چیدمان اختصاصی (بدون گرادیان بنفش کلیشه‌ای!)
+          HERO — ۶ چیدمان اختصاصی با کنترل کامل اندازه تصویر، جایگاه و دکمه‌ها
          ==================================================================== */}
+      <div style={{ order: "var(--order-hero)" }}>
       {isCatalog ? (
         /* چیدمان کاتالوگ سریع و پرمحصول */
-        <section className="max-w-7xl mx-auto px-4 pt-5 pb-4 space-y-4">
+        <section className="t-container pt-5 pb-4 space-y-4">
           <div className="t-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-1 t-hero-content">
               <div className="text-[11px] font-bold t-brand-text">{storeName}</div>
-              <h1 className="text-xl sm:text-2xl font-black t-ink">{heroTitle}</h1>
+              <h1 className="t-hero-title t-ink">{heroTitle}</h1>
               <p className="text-xs sm:text-sm t-muted max-w-2xl">{heroSubtitle}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Link href="/products?onSale=1" className="t-brand-bg t-btn px-5 py-2.5 text-xs font-bold transition">
-                پیشنهادهای تخفیف‌دار
+            <div className="t-hero-actions shrink-0">
+              <Link href="/products?onSale=1" className="t-cta-btn t-cta-primary">
+                {heroCtaText || "پیشنهادهای تخفیف‌دار"}
               </Link>
-              <Link href="/products?sort=popular" className="border t-border t-ink t-btn px-4 py-2.5 text-xs font-bold hover:opacity-75 transition">
-                پرفروش‌ترین‌ها
-              </Link>
+              {cfg.showHeroSecondary && (
+                <Link href="/products?sort=popular" className="t-cta-btn border t-border t-ink hover:opacity-75">
+                  {heroSecondaryText || "پرفروش‌ترین‌ها"}
+                </Link>
+              )}
             </div>
           </div>
           {categories.length > 0 && (
@@ -526,9 +529,9 @@ export default async function HomePage() {
         </section>
       ) : isBrand ? (
         /* چیدمان استوری‌محور و برند اختصاصی */
-        <section className="max-w-7xl mx-auto px-4 pt-6 pb-6 space-y-6">
+        <section className="t-container pt-6 pb-6 space-y-6">
           <div
-            className="relative min-h-[380px] sm:min-h-[480px] overflow-hidden border t-border flex items-end"
+            className="t-hero-media relative overflow-hidden border t-border flex items-end"
             style={{ borderRadius: "max(var(--radius-img), var(--radius-card))" }}
           >
             <Image
@@ -538,25 +541,27 @@ export default async function HomePage() {
               priority
               fetchPriority="high"
               sizes="100vw"
-              className="object-cover"
+              className="t-hero-img"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/10" />
-            <div className="relative p-7 sm:p-12 max-w-2xl text-white space-y-4">
+            <div className="relative p-7 sm:p-12 w-full max-w-2xl text-white space-y-4 t-hero-content">
               <div className="text-xs font-bold tracking-[0.18em] opacity-85">
-                {storeTagline || storeName}
+                {heroEyebrow}
               </div>
-              <h1 className="text-3xl sm:text-5xl font-black leading-[1.2]">{heroTitle}</h1>
+              <h1 className="t-hero-title">{heroTitle}</h1>
               <p className="text-sm sm:text-base text-white/85 leading-8">{heroSubtitle}</p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link href={heroCtaHref} className="t-brand-bg t-btn px-7 py-3 text-sm font-bold transition">
+              <div className="t-hero-actions pt-2">
+                <Link href={heroCtaHref} className="t-cta-btn t-cta-primary">
                   {heroCtaText}
                 </Link>
-                <Link
-                  href="/about"
-                  className="bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white border border-white/30 t-btn px-6 py-3 text-sm font-bold transition"
-                >
-                  داستان {storeName}
-                </Link>
+                {cfg.showHeroSecondary && (
+                  <Link
+                    href="/about"
+                    className="t-cta-btn bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white border border-white/30"
+                  >
+                    {heroSecondaryText || `داستان ${storeName}`}
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -564,45 +569,47 @@ export default async function HomePage() {
           <div className="t-card p-6 sm:p-8 grid md:grid-cols-12 gap-6 items-center">
             <div className="md:col-span-4">
               <div className="text-[11px] font-bold t-brand-text">اصالت و هویت برند</div>
-              <h2 className="text-xl sm:text-2xl font-black t-ink mt-1">چرا {storeName}؟</h2>
+              <h2 className="t-section-title t-ink mt-1">چرا {storeName}؟</h2>
             </div>
             <p className="md:col-span-8 text-sm sm:text-base t-muted leading-8">{cfg.brandStory}</p>
           </div>
         </section>
       ) : isJewelry ? (
         /* چیدمان گالری بدلیجات، طلا و اکسسوری لوکس */
-        <section className="max-w-7xl mx-auto px-4 pt-8 pb-6">
+        <section className="t-container pt-8 pb-6">
           <div
             className="t-card overflow-hidden p-6 sm:p-10 lg:p-14"
             style={{ backgroundColor: "var(--surface)" }}
           >
             <div className="max-w-2xl mx-auto text-center space-y-4 pb-8">
               <div className="text-[11px] font-bold tracking-[0.2em] t-brand-text uppercase">
-                {storeTagline || storeName}
+                {heroEyebrow}
               </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black t-ink leading-[1.3]">
+              <h1 className="t-hero-title t-ink">
                 {heroTitle}
               </h1>
               <p className="text-sm sm:text-base t-muted leading-8 max-w-xl mx-auto">
                 {heroSubtitle}
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <Link href={heroCtaHref} className="t-brand-bg t-btn px-7 py-3 text-sm font-bold transition">
+              <div className="t-hero-actions pt-2" style={{ justifyContent: cfg.heroBtnAlign === "start" ? "center" : undefined }}>
+                <Link href={heroCtaHref} className="t-cta-btn t-cta-primary">
                   {heroCtaText}
                 </Link>
-                <Link
-                  href="/products?onSale=1"
-                  className="border t-border t-ink t-btn px-6 py-3 text-sm font-bold hover:opacity-75 transition"
-                >
-                  پیشنهادهای ویژه
-                </Link>
+                {cfg.showHeroSecondary && (
+                  <Link
+                    href="/products?onSale=1"
+                    className="t-cta-btn border t-border t-ink hover:opacity-75"
+                  >
+                    {heroSecondaryText}
+                  </Link>
+                )}
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2">
               <div
-                className="md:col-span-8 relative aspect-[16/9] overflow-hidden border t-border"
-                style={{ borderRadius: "var(--radius-card)" }}
+                className="md:col-span-8 t-hero-media relative overflow-hidden border t-border"
+                style={{ borderRadius: "max(var(--radius-img), var(--radius-card))" }}
               >
                 <Image
                   src={heroImage}
@@ -611,12 +618,12 @@ export default async function HomePage() {
                   priority
                   fetchPriority="high"
                   sizes="(max-width: 768px) 100vw, 66vw"
-                  className="object-cover"
+                  className="t-hero-img"
                 />
               </div>
               <div
-                className="md:col-span-4 relative aspect-[16/9] md:aspect-auto overflow-hidden border t-border"
-                style={{ borderRadius: "var(--radius-card)" }}
+                className="md:col-span-4 relative min-h-[240px] md:min-h-0 overflow-hidden border t-border"
+                style={{ borderRadius: "max(var(--radius-img), var(--radius-card))" }}
               >
                 <Image
                   src={featured[0]?.images[0]?.url || bottomImage}
@@ -645,11 +652,11 @@ export default async function HomePage() {
         </section>
       ) : isFashion ? (
         /* چیدمان بوتیک پوشاک، کیف و کفش (Lookbook) */
-        <section className="max-w-7xl mx-auto px-4 pt-6 pb-6">
-          <div className="grid md:grid-cols-12 gap-5 items-stretch">
+        <section className="t-container pt-6 pb-6">
+          <div className="t-hero-grid gap-5">
             <div
-              className="md:col-span-7 relative min-h-[340px] sm:min-h-[440px] overflow-hidden border t-border"
-              style={{ borderRadius: "var(--radius-card)" }}
+              className="t-hero-media relative overflow-hidden border t-border"
+              style={{ borderRadius: "max(var(--radius-img), var(--radius-card))" }}
             >
               <Image
                 src={heroImage}
@@ -658,18 +665,18 @@ export default async function HomePage() {
                 priority
                 fetchPriority="high"
                 sizes="(max-width: 768px) 100vw, 58vw"
-                className="object-cover"
+                className="t-hero-img"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-              <div className="absolute bottom-6 right-6 left-6 text-white">
+              <div className="absolute bottom-6 right-6 left-6 text-white t-hero-content">
                 <div className="text-xs font-bold tracking-widest opacity-85 mb-2">
-                  {storeTagline || `کالکشن فصل ${storeName}`}
+                  {heroEyebrow}
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-black leading-tight max-w-lg">{heroTitle}</h1>
+                <h1 className="t-hero-title max-w-lg">{heroTitle}</h1>
               </div>
             </div>
 
-            <div className="md:col-span-5 t-card p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="t-card p-6 sm:p-8 flex flex-col justify-between gap-6 t-hero-content">
               <div className="space-y-4">
                 <span className="inline-block text-[11px] font-bold px-3 py-1 t-accent-soft t-badge">
                   بوتیک آنلاین {storeName}
@@ -708,27 +715,39 @@ export default async function HomePage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Link href={heroCtaHref} className="flex-1 text-center t-brand-bg t-btn py-3 px-5 text-sm font-bold transition">
+              <div className="t-hero-actions">
+                <Link href={heroCtaHref} className="t-cta-btn t-cta-primary flex-1 text-center">
                   {heroCtaText}
                 </Link>
-                <Link
-                  href="/products?sort=newest"
-                  className="border t-border t-ink t-btn py-3 px-5 text-sm font-bold hover:opacity-75 transition"
-                >
-                  جدیدترین‌ها
-                </Link>
+                {cfg.showHeroSecondary && (
+                  <Link
+                    href="/products?sort=newest"
+                    className="t-cta-btn border t-border t-ink hover:opacity-75"
+                  >
+                    {heroSecondaryText || "جدیدترین‌ها"}
+                  </Link>
+                )}
               </div>
             </div>
           </div>
         </section>
       ) : (
         /* چیدمان ادیتوریال مدرن فروشگاه چندمحصولی (Multi) */
-        <section className="max-w-7xl mx-auto px-4 pt-6 pb-6">
-          <div className="t-card overflow-hidden grid md:grid-cols-12 items-stretch">
-            <div className="md:col-span-6 p-7 sm:p-9 lg:p-12 flex flex-col justify-between gap-7">
+        <section className="t-container pt-6 pb-6">
+          <div className="t-card overflow-hidden t-hero-grid">
+            <div className="t-hero-content p-7 sm:p-9 lg:p-12 justify-between gap-7">
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 text-xs font-bold t-brand-text">
+                <div
+                  className="inline-flex items-center gap-2 text-xs font-bold t-brand-text"
+                  style={{
+                    justifyContent:
+                      cfg.heroTextAlign === "center"
+                        ? "center"
+                        : cfg.heroTextAlign === "left"
+                        ? "flex-end"
+                        : "flex-start",
+                  }}
+                >
                   <span
                     className="w-2 h-2 rounded-full"
                     style={{ backgroundColor: "var(--brand)" }}
@@ -736,31 +755,41 @@ export default async function HomePage() {
                   <span>{heroEyebrow}</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-black t-ink leading-[1.25] tracking-tight">
+                <h1 className="t-hero-title t-ink tracking-tight">
                   {heroTitle}
                 </h1>
 
-                <p className="text-sm sm:text-base t-muted leading-8 max-w-lg">
+                <p className="text-sm sm:text-base t-muted leading-8">
                   {heroSubtitle}
                 </p>
               </div>
 
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link href={heroCtaHref} className="t-brand-bg t-btn px-7 py-3.5 text-sm font-bold transition">
+                <div className="t-hero-actions">
+                  <Link href={heroCtaHref} className="t-cta-btn t-cta-primary">
                     {heroCtaText}
                   </Link>
-                  <Link
-                    href="/products?onSale=1"
-                    className="border t-border t-ink t-btn px-6 py-3.5 text-sm font-bold hover:opacity-75 transition"
-                  >
-                    {heroSecondaryText}
-                  </Link>
+                  {cfg.showHeroSecondary && (
+                    <Link
+                      href="/products?onSale=1"
+                      className="t-cta-btn border t-border t-ink hover:opacity-75"
+                    >
+                      {heroSecondaryText}
+                    </Link>
+                  )}
                 </div>
 
                 <div
                   className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-5 border-t text-xs t-muted"
-                  style={{ borderColor: "var(--border-color)" }}
+                  style={{
+                    borderColor: "var(--border-color)",
+                    justifyContent:
+                      cfg.heroTextAlign === "center"
+                        ? "center"
+                        : cfg.heroTextAlign === "left"
+                        ? "flex-end"
+                        : "flex-start",
+                  }}
                 >
                   <span>
                     <strong className="t-ink font-black">{toFa(categories.length)}</strong> دسته‌بندی تخصصی
@@ -773,15 +802,15 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="md:col-span-6 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[450px] t-surface-alt overflow-hidden">
+            <div className="t-hero-media relative t-surface-alt overflow-hidden">
               <Image
                 src={heroImage}
                 alt={heroTitle}
                 fill
                 priority
                 fetchPriority="high"
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-cover"
+                sizes="(max-width: 768px) 100vw, 55vw"
+                className="t-hero-img"
               />
               {featured[0] && (
                 <Link
@@ -811,12 +840,13 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+      </div>
 
       {/* ====================================================================
-          نوار مزایا (خط‌کشی ظریف بدون جعبه‌های معلق کلیشه‌ای)
+          نوار مزایا
          ==================================================================== */}
       {cfg.showPerks && (
-        <section className="max-w-7xl mx-auto px-4 py-6">
+        <section className="t-container t-section" style={{ order: "var(--order-perks)" }}>
           <div
             className="border-y py-5 grid grid-cols-2 lg:grid-cols-4 gap-5"
             style={{ borderColor: "var(--border-color)" }}
@@ -840,11 +870,11 @@ export default async function HomePage() {
           دسته‌بندی‌ها
          ==================================================================== */}
       {cfg.showCategories && categories.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 py-8">
+        <section className="t-container t-section" style={{ order: "var(--order-categories)" }}>
           <div className="flex items-end justify-between gap-4 mb-5">
             <div>
               <div className="text-[11px] font-bold t-brand-text mb-1">مرور بر اساس دسته</div>
-              <h2 className="text-xl sm:text-2xl font-black t-ink">
+              <h2 className="t-section-title t-ink">
                 {cfg.categoriesTitle || "دسته‌بندی‌های فروشگاه"}
               </h2>
             </div>
@@ -879,13 +909,13 @@ export default async function HomePage() {
           محصولات ویژه / منتخب
          ==================================================================== */}
       {cfg.showFeatured && featured.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 py-8">
+        <section className="t-container t-section" style={{ order: "var(--order-featured)" }}>
           <div className="flex items-end justify-between gap-4 mb-6">
             <div>
               <div className="text-[11px] font-bold t-brand-text mb-1">
                 {isJewelry ? "ویترین گزینشی" : isFashion ? "منتخب استایل فصل" : "انتخاب تیم ما"}
               </div>
-              <h2 className="text-xl sm:text-2xl font-black t-ink">
+              <h2 className="t-section-title t-ink">
                 {cfg.featuredTitle || (isJewelry ? "قطعات شاخص گالری" : isFashion ? "منتخب کالکشن" : "محصولات ویژه")}
               </h2>
             </div>
@@ -913,11 +943,11 @@ export default async function HomePage() {
           جدیدترین محصولات
          ==================================================================== */}
       {cfg.showLatest && latest.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 py-8">
+        <section className="t-container t-section" style={{ order: "var(--order-latest)" }}>
           <div className="flex items-end justify-between gap-4 mb-6">
             <div>
               <div className="text-[11px] font-bold t-brand-text mb-1">تازه‌واردها</div>
-              <h2 className="text-xl sm:text-2xl font-black t-ink">{cfg.latestTitle || "جدیدترین محصولات"}</h2>
+              <h2 className="t-section-title t-ink">{cfg.latestTitle || "جدیدترین محصولات"}</h2>
             </div>
             <Link href="/products?sort=newest" className="text-xs font-bold t-brand-text hover:underline">
               مشاهده همه ←
@@ -940,28 +970,28 @@ export default async function HomePage() {
       )}
 
       {/* ====================================================================
-          بنر ادیتوریال پایین صفحه با عکاسی واقعی
+          بنر ادیتوریال پایین صفحه با کنترل اندازه، زوم و جایگاه عکس و دکمه
          ==================================================================== */}
       {cfg.showBottomBanner && (
-        <section className="max-w-7xl mx-auto px-4 pt-6 pb-8">
+        <section className="t-container t-section" style={{ order: "var(--order-bottom)" }}>
           <div className="t-card overflow-hidden grid md:grid-cols-12 items-stretch">
-            <div className="md:col-span-6 relative min-h-[240px] sm:min-h-[300px] t-surface-alt overflow-hidden">
+            <div className="t-bottom-media md:col-span-6 relative t-surface-alt overflow-hidden">
               <Image
                 src={bottomImage}
                 alt={bottomBanner?.title || storeName}
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-cover"
+                className="object-cover t-bottom-img"
               />
             </div>
-            <div className="md:col-span-6 p-7 sm:p-10 flex flex-col justify-center gap-4">
+            <div className="t-bottom-content md:col-span-6 p-7 sm:p-10 flex flex-col justify-center gap-4">
               <div className="text-[11px] font-bold t-brand-text">{storeName}</div>
-              <h2 className="text-2xl sm:text-3xl font-black t-ink leading-snug">{bottomTitle}</h2>
+              <h2 className="t-section-title t-ink leading-snug">{bottomTitle}</h2>
               <p className="text-sm t-muted leading-7">{bottomSubtitle}</p>
-              <div className="pt-2">
+              <div className="t-bottom-actions pt-2">
                 <Link
                   href={bottomBanner?.linkUrl || "/products"}
-                  className="inline-block t-brand-bg t-btn px-6 py-3 text-sm font-bold transition"
+                  className="t-cta-btn t-cta-primary"
                 >
                   {bottomBtnText}
                 </Link>

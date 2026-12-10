@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { APPEARANCE_TEXT_KEYS, APPEARANCE_BOOL_KEYS } from "@/lib/theme";
 import AdminAppearanceClient from "@/components/admin-appearance-client";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,11 @@ export default async function AdminAppearancePage() {
     }),
   ]);
 
+  const appearanceSettings: Record<string, string> = {};
+  for (const k of [...APPEARANCE_TEXT_KEYS, ...APPEARANCE_BOOL_KEYS]) {
+    if (settings[k] !== undefined) appearanceSettings[k] = settings[k];
+  }
+
   const mapped = products.map((p) => ({
     id: p.id,
     name: p.name,
@@ -30,5 +36,5 @@ export default async function AdminAppearancePage() {
     imageUrl: p.images[0]?.url ?? "",
   }));
 
-  return <AdminAppearanceClient settings={settings} products={mapped} />;
+  return <AdminAppearanceClient settings={appearanceSettings} products={mapped} />;
 }

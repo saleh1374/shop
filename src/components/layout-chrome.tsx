@@ -5,10 +5,12 @@ import { usePathname } from "next/navigation";
 export default function LayoutChrome({
   header,
   footer,
+  customizer,
   children,
 }: {
   header: React.ReactNode;
   footer: React.ReactNode;
+  customizer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -19,10 +21,11 @@ export default function LayoutChrome({
   }
 
   return (
-    <>
+    <div data-storefront-shell="true" className="min-h-screen flex flex-col">
       {header}
       <main className="flex-1">{children}</main>
       {footer}
-    </>
+      {customizer}
+    </div>
   );
 }

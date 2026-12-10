@@ -44,7 +44,7 @@ export default async function Header() {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b backdrop-blur-md"
+      className="t-site-header border-b backdrop-blur-md"
       style={{
         backgroundColor: hasHeaderImg ? "#0f172a" : "color-mix(in srgb, var(--header-bg) 95%, transparent)",
         borderColor: hasHeaderImg ? "rgba(255,255,255,0.16)" : "var(--border-color)",
@@ -84,9 +84,9 @@ export default async function Header() {
           </div>
         )}
 
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="t-container relative z-10">
         {cfg.headerStyle === "centered" ? (
-          <div className="flex items-center justify-between gap-3 h-[74px]">
+          <div className="flex items-center justify-between gap-3 t-header-bar">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <HeaderMobileDrawer
                 storeName={storeName}
@@ -94,28 +94,30 @@ export default async function Header() {
                 isAdmin={user?.role === "ADMIN"}
                 isLoggedIn={Boolean(user)}
               />
-              <div className="hidden md:block w-full max-w-xs">
-                <Suspense fallback={<div className="h-9 t-surface-alt t-btn" />}>
-                  <SearchBox />
-                </Suspense>
-              </div>
+              {cfg.showHeaderSearch && (
+                <div className="hidden md:block w-full max-w-xs">
+                  <Suspense fallback={<div className="h-9 t-surface-alt t-btn" />}>
+                    <SearchBox />
+                  </Suspense>
+                </div>
+              )}
             </div>
 
             <Link href="/" className="flex items-center gap-2.5 shrink-0 justify-center">
               {storeLogo ? (
                 <div
-                  className="relative w-10 h-10 overflow-hidden border shrink-0 flex items-center justify-center p-1"
+                  className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
                   style={{
                     borderColor: "var(--border-color)",
                     borderRadius: "var(--radius-btn)",
                     backgroundColor: "var(--surface)",
                   }}
                 >
-                  <Image src={storeLogo} alt={storeName} fill sizes="40px" className="object-contain p-0.5" />
+                  <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
                 </div>
               ) : (
                 <span
-                  className="w-9 h-9 flex items-center justify-center font-black text-base shrink-0"
+                  className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0"
                   style={{
                     backgroundColor: "var(--brand)",
                     color: "var(--brand-fg)",
@@ -126,7 +128,7 @@ export default async function Header() {
                 </span>
               )}
               <div className="flex flex-col leading-tight text-center sm:text-right">
-                <span className="font-black text-base sm:text-lg tracking-tight">{storeName}</span>
+                <span className="font-black t-store-name tracking-tight">{storeName}</span>
                 {storeTagline && (
                   <span className="hidden sm:block text-[10px] opacity-75 line-clamp-1 max-w-[200px]">{storeTagline}</span>
                 )}
@@ -188,7 +190,7 @@ export default async function Header() {
             </div>
           </div>
         ) : (
-        <div className="flex items-center gap-3 h-[70px]">
+        <div className="flex items-center gap-3 t-header-bar">
           <HeaderMobileDrawer
             storeName={storeName}
             categories={categories}
@@ -199,18 +201,18 @@ export default async function Header() {
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
             {storeLogo ? (
               <div
-                className="relative w-10 h-10 overflow-hidden border shrink-0 flex items-center justify-center p-1"
+                className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
                 style={{
                   borderColor: "var(--border-color)",
                   borderRadius: "var(--radius-btn)",
                   backgroundColor: "var(--surface)",
                 }}
               >
-                <Image src={storeLogo} alt={storeName} fill sizes="40px" className="object-contain p-0.5" />
+                <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
               </div>
             ) : (
               <span
-                className="w-9 h-9 flex items-center justify-center font-black text-base shrink-0 transition"
+                className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0 transition"
                 style={{
                   backgroundColor: "var(--brand)",
                   color: "var(--brand-fg)",
@@ -221,16 +223,18 @@ export default async function Header() {
               </span>
             )}
             <div className="hidden sm:flex flex-col leading-tight">
-              <span className="font-black text-base tracking-tight">{storeName}</span>
+              <span className="font-black t-store-name tracking-tight">{storeName}</span>
               {storeTagline && (
                 <span className="text-[10px] opacity-75 line-clamp-1 max-w-[190px]">{storeTagline}</span>
               )}
             </div>
           </Link>
 
-          <Suspense fallback={<div className="flex-1 max-w-xl h-10 t-surface-alt t-btn" />}>
-            <SearchBox />
-          </Suspense>
+          {cfg.showHeaderSearch && (
+            <Suspense fallback={<div className="flex-1 max-w-xl h-10 t-surface-alt t-btn" />}>
+              <SearchBox />
+            </Suspense>
+          )}
 
           <div className="flex items-center gap-1 mr-auto shrink-0">
             {user?.role === "ADMIN" && (
@@ -308,9 +312,9 @@ export default async function Header() {
         )}
 
         {/* منوی دسته‌بندی دسکتاپ */}
-        {cfg.layoutMode !== "single" && (
+        {cfg.layoutMode !== "single" && cfg.showHeaderNav && (
           <nav
-            className="hidden lg:flex items-center justify-between gap-2 py-2 text-xs border-t"
+            className="t-header-nav hidden lg:flex items-center justify-between gap-2 py-2 text-xs border-t"
             style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.2)" : "var(--border-color)" }}
           >
             <div className="flex items-center gap-1 flex-wrap">

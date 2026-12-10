@@ -143,7 +143,7 @@ export async function ProductsGrid({
               aspect={themeCfg.cardAspect}
               showBrand={themeCfg.showCardBrand}
               showQuickAdd={themeCfg.showQuickAdd}
-              imageInset={themeCfg.imageRadius !== "none"}
+              imageInset={themeCfg.imageRadiusPx !== "0px"}
               initialWished={wishedSet.has(p.id)}
             />
           ))}

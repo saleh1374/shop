@@ -13,6 +13,7 @@ import { clearPublicCache } from "@/lib/public-cache";
 import { resetEmailCache, sendEmail, orderStatusHtml, ticketReplyHtml } from "@/lib/email";
 import { notify } from "@/lib/notify";
 import { logAudit } from "@/lib/audit";
+import { APPEARANCE_TEXT_KEYS, APPEARANCE_BOOL_KEYS } from "@/lib/theme";
 import type { BannerPosition, OrderStatus, TicketPriority, TicketStatus } from "@/generated/prisma/enums";
 
 async function guard() {
@@ -1350,75 +1351,13 @@ export async function saveSettings(formData: FormData) {
 export async function saveAppearance(formData: FormData) {
   const admin = await guard();
 
-  const textFields = [
-    "store_name",
-    "store_tagline",
-    "store_logo",
-    "theme_preset",
-    "store_layout",
-    "card_aspect",
-    "radius_style",
-    "image_radius",
-    "card_style",
-    "header_style",
-    "grid_columns",
-    "grid_gap",
-    "custom_brand_color",
-    "custom_bg_color",
-    "custom_surface_color",
-    "custom_ink_color",
-    "announcement_bg_color",
-    "header_bg_color",
-    "header_text_color",
-    "footer_bg_color",
-    "footer_text_color",
-    "header_bg_image",
-    "header_bg_overlay",
-    "hero_image_url",
-    "hero_eyebrow",
-    "hero_title",
-    "hero_subtitle",
-    "hero_button_text",
-    "hero_button_link",
-    "hero_secondary_text",
-    "bottom_banner_image",
-    "bottom_banner_title",
-    "bottom_banner_subtitle",
-    "bottom_banner_button",
-    "categories_title",
-    "featured_title",
-    "latest_title",
-    "perk_1_title",
-    "perk_1_desc",
-    "perk_2_title",
-    "perk_2_desc",
-    "perk_3_title",
-    "perk_3_desc",
-    "perk_4_title",
-    "perk_4_desc",
-    "footer_copyright",
-    "brand_story",
-    "featured_product_id",
-    "announcement_text",
-  ];
-
-  for (const key of textFields) {
+  for (const key of APPEARANCE_TEXT_KEYS) {
     if (!formData.has(key)) continue;
     await setSetting(key, String(formData.get(key) ?? "").trim());
   }
 
-  const boolFields = [
-    "show_announcement",
-    "show_categories",
-    "show_perks",
-    "show_featured",
-    "show_latest",
-    "show_bottom_banner",
-    "show_card_brand",
-    "show_quick_add",
-  ];
-  for (const key of boolFields) {
-    await setSetting(key, formData.get(key) === "on" ? "true" : "false");
+  for (const key of APPEARANCE_BOOL_KEYS) {
+    await setSetting(key, formData.get(key) === "on" || formData.get(key) === "true" ? "true" : "false");
   }
 
   clearPublicCache();
@@ -1427,7 +1366,31 @@ export async function saveAppearance(formData: FormData) {
     actorName: admin.name,
     action: "UPDATE",
     entityType: "APPEARANCE",
-    details: `تغییر پوسته به ${String(formData.get("theme_preset") ?? "")} و چیدمان ${String(formData.get("store_layout") ?? "")}`,
+    details: `بروزرسانی طراحی و ظاهر سایت (پوسته: ${String(formData.get("theme_preset") ?? "")}، فونت: ${String(formData.get("font_body") ?? "")})`,
+  });
+
+  revalidatePath("/admin/appearance");
+  revalidatePath("/admin/settings");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function saveAppearanceRecord(patch: Record<string, string>) {
+  const admin = await guard();
+  const allowed = new Set<string>([...APPEARANCE_TEXT_KEYS, ...APPEARANCE_BOOL_KEYS]);
+
+  for (const [k, v] of Object.entries(patch)) {
+    if (!allowed.has(k)) continue;
+    await setSetting(k, String(v ?? "").trim());
+  }
+
+  clearPublicCache();
+  await logAudit({
+    actorId: admin.id,
+    actorName: admin.name,
+    action: "UPDATE",
+    entityType: "APPEARANCE",
+    details: "ذخیره سریع تغییرات از ویرایشگر زنده یا ایمپورت قالب",
   });
 
   revalidatePath("/admin/appearance");

@@ -3,6 +3,12 @@ function pickSetting(s: Record<string, string>, key: string, fallback = ""): str
   return v !== undefined && v !== "" ? v : fallback;
 }
 
+function clampInt(raw: string, fallback: number, min: number, max: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
 export type ThemePresetId =
   | "minimal"
   | "luxury"
@@ -25,6 +31,176 @@ export type CardStyleMode = "bordered" | "elevated" | "minimal";
 export type HeaderStyleMode = "classic" | "centered";
 export type GridColumnsMode = "3" | "4" | "5";
 export type GridGapMode = "compact" | "normal" | "airy";
+
+export type FontFamilyId =
+  | "vazirmatn"
+  | "ibm_plex"
+  | "rubik"
+  | "readex"
+  | "noto_naskh"
+  | "amiri"
+  | "baloo"
+  | "lalezar"
+  | "custom";
+
+export type HeadingFontId = "same" | FontFamilyId;
+export type HeadingWeightMode = "600" | "700" | "800" | "900";
+export type LineHeightMode = "tight" | "normal" | "relaxed";
+export type ContainerWidthMode = "narrow" | "standard" | "wide" | "full";
+export type SectionSpacingMode = "compact" | "normal" | "airy";
+export type HeaderNavAlignMode = "start" | "center";
+export type HeroSplitMode = "50-50" | "60-40" | "40-60" | "35-65";
+export type HeroImagePosMode = "left" | "right" | "top";
+export type ImageFitMode = "cover" | "contain";
+export type ImageFocusMode = "center" | "top" | "bottom";
+export type BottomBannerImgPosMode = "right" | "left";
+export type ButtonSizeMode = "sm" | "md" | "lg" | "xl";
+export type ButtonStyleMode = "solid" | "outline" | "shadow";
+export type TextAlignMode = "right" | "center" | "left";
+export type ButtonAlignMode = "start" | "center" | "end" | "stretch";
+export type HeroBtnOrderMode = "primary-first" | "secondary-first";
+export type CardBtnPosMode = "inline" | "full-bottom" | "overlay" | "centered";
+export type CardBtnSizeMode = "sm" | "md" | "lg";
+export type CardBadgePosMode = "default" | "swapped";
+export type HomeSectionKey = "hero" | "perks" | "categories" | "featured" | "latest" | "bottom";
+
+export const DEFAULT_SECTION_ORDER: HomeSectionKey[] = [
+  "hero",
+  "perks",
+  "categories",
+  "featured",
+  "latest",
+  "bottom",
+];
+
+export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
+  hero: "بنر اصلی (هیرو)",
+  perks: "نوار مزایا و اعتماد",
+  categories: "دسته‌بندی‌های فروشگاه",
+  featured: "محصولات ویژه / منتخب",
+  latest: "جدیدترین محصولات",
+  bottom: "بنر تبلیغاتی پایین صفحه",
+};
+
+export type FontOption = {
+  id: FontFamilyId;
+  name: string;
+  tag: string;
+  desc: string;
+  stack: string;
+  sample: string;
+};
+
+export const FONT_OPTIONS: Record<FontFamilyId, FontOption> = {
+  vazirmatn: {
+    id: "vazirmatn",
+    name: "وزیرمتن (Vazirmatn)",
+    tag: "استاندارد مدرن",
+    desc: "خوانا، تمیز و مناسب انواع فروشگاه‌های مدرن",
+    stack: '"Vazirmatn", system-ui, sans-serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  ibm_plex: {
+    id: "ibm_plex",
+    name: "آی‌بی‌ام پلکس (IBM Plex)",
+    tag: "رسمی و دیجیتال",
+    desc: "تایپوگرافی دقیق و حرفه‌ای برای برندهای تکنولوژی و رسمی",
+    stack: '"IBM Plex Sans Arabic", "Vazirmatn", system-ui, sans-serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  rubik: {
+    id: "rubik",
+    name: "روبیک (Rubik)",
+    tag: "نرم و دوستانه",
+    desc: "حروف کمی گرد با حس جوان‌پسند و پرانرژی",
+    stack: '"Rubik", "Vazirmatn", system-ui, sans-serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  readex: {
+    id: "readex",
+    name: "ریدکس پرو (Readex Pro)",
+    tag: "بوتیک و مد",
+    desc: "هندسی، مدرن و بسیار شیک برای پوشاک، کیف و کفش",
+    stack: '"Readex Pro", "Vazirmatn", system-ui, sans-serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  noto_naskh: {
+    id: "noto_naskh",
+    name: "نوتو نسخ (Noto Naskh)",
+    tag: "کلاسیک و لوکس",
+    desc: "فرم کلاسیک و اصیل، عالی برای گالری، بدلیجات و کتاب",
+    stack: '"Noto Naskh Arabic", "Vazirmatn", serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  amiri: {
+    id: "amiri",
+    name: "امیری (Amiri)",
+    tag: "سنتی و هنری",
+    desc: "حس اصیل و خوشنویسی برای عطر، صنایع دستی و هدایای خاص",
+    stack: '"Amiri", "Vazirmatn", serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  baloo: {
+    id: "baloo",
+    name: "بالو (Baloo Bhaijaan)",
+    tag: "فانتزی و گرد",
+    desc: "فونت گرد و صمیمی مناسب فروشگاه کودک، آرایشی و کادویی",
+    stack: '"Baloo Bhaijaan 2", "Vazirmatn", sans-serif',
+    sample: "خرید آنلاین با اصالت و ارسال سریع ۱۲۳۴",
+  },
+  lalezar: {
+    id: "lalezar",
+    name: "لاله‌زار (Lalezar)",
+    tag: "تیتر تبلیغاتی",
+    desc: "فونت بولد و چشم‌گیر — فوق‌العاده برای تیترها و بنرها",
+    stack: '"Lalezar", "Vazirmatn", sans-serif',
+    sample: "فروش ویژه فصل جدید ۱۲۳۴",
+  },
+  custom: {
+    id: "custom",
+    name: "فونت اختصاصی آپلودی",
+    tag: "دلخواه شما",
+    desc: "آپلود فایل فونت دلخواه (ایران‌سنس، یکان‌بخ، دانا، پیدا و...)",
+    stack: '"CustomStoreFont", "Vazirmatn", system-ui, sans-serif',
+    sample: "فونت اختصاصی بارگذاری‌شده شما ۱۲۳۴",
+  },
+};
+
+export const CONTAINER_WIDTH_MAP: Record<ContainerWidthMode, { px: string; label: string }> = {
+  narrow: { px: "1120px", label: "فشرده (۱۱۲۰px)" },
+  standard: { px: "1280px", label: "استاندارد (۱۲۸۰px)" },
+  wide: { px: "1440px", label: "عریض (۱۴۴۰px)" },
+  full: { px: "1600px", label: "خیلی عریض (۱۶۰۰px)" },
+};
+
+export const SECTION_SPACING_MAP: Record<SectionSpacingMode, { py: string; label: string }> = {
+  compact: { py: "16px", label: "فشرده" },
+  normal: { py: "32px", label: "متعادل" },
+  airy: { py: "52px", label: "باز و لوکس" },
+};
+
+export const BTN_SIZE_MAP: Record<
+  ButtonSizeMode,
+  { py: string; px: string; font: string; minH: string; label: string }
+> = {
+  sm: { py: "8px", px: "16px", font: "12px", minH: "36px", label: "کوچک" },
+  md: { py: "12px", px: "24px", font: "14px", minH: "44px", label: "متوسط" },
+  lg: { py: "15px", px: "32px", font: "15px", minH: "52px", label: "بزرگ" },
+  xl: { py: "18px", px: "40px", font: "17px", minH: "58px", label: "خیلی بزرگ" },
+};
+
+export const HERO_SPLIT_MAP: Record<HeroSplitMode, { cols: string; label: string }> = {
+  "60-40": { cols: "minmax(0, 1.5fr) minmax(0, 1fr)", label: "متن بزرگ‌تر (۶۰ / ۴۰)" },
+  "50-50": { cols: "minmax(0, 1fr) minmax(0, 1fr)", label: "مساوی (۵۰ / ۵۰)" },
+  "40-60": { cols: "minmax(0, 1fr) minmax(0, 1.5fr)", label: "عکس بزرگ‌تر (۴۰ / ۶۰)" },
+  "35-65": { cols: "minmax(0, 0.85fr) minmax(0, 1.65fr)", label: "عکس خیلی بزرگ (۳۵ / ۶۵)" },
+};
+
+export const LINE_HEIGHT_MAP: Record<LineHeightMode, { val: string; label: string }> = {
+  tight: { val: "1.45", label: "فشرده" },
+  normal: { val: "1.7", label: "متعادل" },
+  relaxed: { val: "1.95", label: "باز و راحت" },
+};
 
 export type ThemePreset = {
   id: ThemePresetId;
@@ -386,6 +562,20 @@ export function isValidHexColor(val: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(val.trim());
 }
 
+export function isSafeFontUrl(val: string): boolean {
+  const clean = val.trim();
+  if (!clean) return false;
+  return /^\/uploads\/fonts\/[a-zA-Z0-9._-]+\.(woff2|woff|ttf|otf)$/i.test(clean);
+}
+
+export function fontFormatFromUrl(url: string): string {
+  const lower = url.toLowerCase();
+  if (lower.endsWith(".woff2")) return "woff2";
+  if (lower.endsWith(".woff")) return "woff";
+  if (lower.endsWith(".otf")) return "opentype";
+  return "truetype";
+}
+
 function darkenHex(hex: string, amount = 22): string {
   const clean = hex.replace("#", "");
   const r = Math.max(0, parseInt(clean.slice(0, 2), 16) - amount);
@@ -403,6 +593,22 @@ function contrastFg(hex: string): string {
   return luminance > 0.62 ? "#111827" : "#ffffff";
 }
 
+export function parseSectionOrder(raw: string): HomeSectionKey[] {
+  const valid = new Set<HomeSectionKey>(DEFAULT_SECTION_ORDER);
+  const items = raw
+    .split(",")
+    .map((x) => x.trim() as HomeSectionKey)
+    .filter((x) => valid.has(x));
+  const deduped: HomeSectionKey[] = [];
+  for (const item of items) {
+    if (!deduped.includes(item)) deduped.push(item);
+  }
+  for (const fallback of DEFAULT_SECTION_ORDER) {
+    if (!deduped.includes(fallback)) deduped.push(fallback);
+  }
+  return deduped;
+}
+
 export type StoreThemeConfig = {
   preset: ThemePreset;
   layoutMode: StoreLayoutMode;
@@ -411,10 +617,57 @@ export type StoreThemeConfig = {
   radius: { card: string; btn: string; badge: string };
   imageRadius: ImageRadiusMode;
   imageRadiusPx: string;
+  cardImageRadiusCustom: number | null;
   cardStyle: CardStyleMode;
   headerStyle: HeaderStyleMode;
   gridColumns: GridColumnsMode;
   gridGap: GridGapMode;
+  // فونت و تایپوگرافی
+  fontBody: FontFamilyId;
+  fontHeading: HeadingFontId;
+  customFontUrl: string;
+  customFontName: string;
+  fontScale: number;
+  heroTitleSize: number;
+  sectionTitleSize: number;
+  headingWeight: HeadingWeightMode;
+  lineHeightMode: LineHeightMode;
+  // ابعاد هدر، لوگو و صفحه
+  headerHeight: number;
+  logoSize: number;
+  storeNameSize: number;
+  headerSticky: boolean;
+  headerNavAlign: HeaderNavAlignMode;
+  showHeaderSearch: boolean;
+  showHeaderNav: boolean;
+  containerWidth: ContainerWidthMode;
+  sectionSpacing: SectionSpacingMode;
+  // اندازه و جایگاه تصاویر
+  heroHeight: number;
+  heroSplit: HeroSplitMode;
+  heroImagePos: HeroImagePosMode;
+  heroImageScale: number;
+  heroImageFit: ImageFitMode;
+  heroImageFocus: ImageFocusMode;
+  bottomBannerHeight: number;
+  bottomBannerImgPos: BottomBannerImgPosMode;
+  bottomBannerImgScale: number;
+  cardImageFit: ImageFitMode;
+  cardImageScale: number;
+  // اندازه، استایل و جایگاه دکمه‌ها
+  btnSize: ButtonSizeMode;
+  btnRadiusCustom: number | null;
+  btnStyle: ButtonStyleMode;
+  heroTextAlign: TextAlignMode;
+  heroBtnAlign: ButtonAlignMode;
+  heroBtnOrder: HeroBtnOrderMode;
+  showHeroSecondary: boolean;
+  bottomTextAlign: TextAlignMode;
+  cardBtnPos: CardBtnPosMode;
+  cardBtnSize: CardBtnSizeMode;
+  cardBadgePos: CardBadgePosMode;
+  // ترتیب بخش‌های صفحه اصلی
+  sectionOrder: HomeSectionKey[];
   // رنگ‌های قابل سفارشی‌سازی برای هر بخش سایت
   customBrandColor: string;
   customBgColor: string;
@@ -462,6 +715,8 @@ function pickHex(s: Record<string, string>, key: string): string {
   return isValidHexColor(val) ? val : "";
 }
 
+const VALID_FONTS = Object.keys(FONT_OPTIONS) as FontFamilyId[];
+
 export function resolveThemeConfig(s: Record<string, string>): StoreThemeConfig {
   const rawPreset = pickSetting(s, "theme_preset", "minimal") as ThemePresetId;
   const preset = THEME_PRESETS[rawPreset] ?? THEME_PRESETS.minimal;
@@ -488,6 +743,12 @@ export function resolveThemeConfig(s: Record<string, string>): StoreThemeConfig 
     ? rawImageRadius
     : "none";
 
+  const rawCardImgRadius = pickSetting(s, "card_image_radius_px", "");
+  const cardImageRadiusCustom =
+    rawCardImgRadius !== "" && Number.isFinite(Number(rawCardImgRadius))
+      ? Math.max(0, Math.min(40, Math.round(Number(rawCardImgRadius))))
+      : null;
+
   const rawCardStyle = pickSetting(s, "card_style", "bordered") as CardStyleMode;
   const cardStyle: CardStyleMode = ["bordered", "elevated", "minimal"].includes(rawCardStyle)
     ? rawCardStyle
@@ -507,21 +768,196 @@ export function resolveThemeConfig(s: Record<string, string>): StoreThemeConfig 
   const rawGap = pickSetting(s, "grid_gap", defaultGap) as GridGapMode;
   const gridGap: GridGapMode = ["compact", "normal", "airy"].includes(rawGap) ? rawGap : defaultGap;
 
+  // فونت و تایپوگرافی
+  const rawFontBody = pickSetting(s, "font_body", "vazirmatn") as FontFamilyId;
+  const fontBody: FontFamilyId = VALID_FONTS.includes(rawFontBody) ? rawFontBody : "vazirmatn";
+
+  const rawFontHeading = pickSetting(s, "font_heading", "same") as HeadingFontId;
+  const fontHeading: HeadingFontId =
+    rawFontHeading === "same" || VALID_FONTS.includes(rawFontHeading as FontFamilyId) ? rawFontHeading : "same";
+
+  const rawCustomFontUrl = pickSetting(s, "custom_font_url", "");
+  const customFontUrl = isSafeFontUrl(rawCustomFontUrl) ? rawCustomFontUrl : "";
+  const customFontName = pickSetting(s, "custom_font_name", "");
+
+  const fontScale = clampInt(pickSetting(s, "font_scale", "100"), 100, 85, 120);
+  const heroTitleSize = clampInt(pickSetting(s, "hero_title_size", "40"), 40, 24, 64);
+  const sectionTitleSize = clampInt(pickSetting(s, "section_title_size", "24"), 24, 18, 38);
+
+  const rawWeight = pickSetting(s, "heading_weight", "900") as HeadingWeightMode;
+  const headingWeight: HeadingWeightMode = ["600", "700", "800", "900"].includes(rawWeight) ? rawWeight : "900";
+
+  const rawLineHeight = pickSetting(s, "line_height_mode", "normal") as LineHeightMode;
+  const lineHeightMode: LineHeightMode = ["tight", "normal", "relaxed"].includes(rawLineHeight)
+    ? rawLineHeight
+    : "normal";
+
+  // هدر و ابعاد کانتینر
+  const headerHeight = clampInt(pickSetting(s, "header_height", "70"), 70, 54, 128);
+  const logoSize = clampInt(pickSetting(s, "logo_size", "40"), 40, 26, 84);
+  const storeNameSize = clampInt(pickSetting(s, "store_name_size", "17"), 17, 13, 30);
+  const headerSticky = pickSetting(s, "header_sticky", "true") !== "false";
+
+  const rawNavAlign = pickSetting(s, "header_nav_align", "start") as HeaderNavAlignMode;
+  const headerNavAlign: HeaderNavAlignMode = ["start", "center"].includes(rawNavAlign) ? rawNavAlign : "start";
+
+  const showHeaderSearch = pickSetting(s, "show_header_search", "true") !== "false";
+  const showHeaderNav = pickSetting(s, "show_header_nav", "true") !== "false";
+
+  const rawContainerWidth = pickSetting(s, "container_width", "standard") as ContainerWidthMode;
+  const containerWidth: ContainerWidthMode = ["narrow", "standard", "wide", "full"].includes(rawContainerWidth)
+    ? rawContainerWidth
+    : "standard";
+
+  const rawSectionSpacing = pickSetting(s, "section_spacing", "normal") as SectionSpacingMode;
+  const sectionSpacing: SectionSpacingMode = ["compact", "normal", "airy"].includes(rawSectionSpacing)
+    ? rawSectionSpacing
+    : "normal";
+
+  // تصاویر و ابعاد هیرو / بنر / کارت
+  const heroHeight = clampInt(pickSetting(s, "hero_height", "440"), 440, 260, 720);
+  const rawHeroSplit = pickSetting(s, "hero_split", "50-50") as HeroSplitMode;
+  const heroSplit: HeroSplitMode = ["60-40", "50-50", "40-60", "35-65"].includes(rawHeroSplit)
+    ? rawHeroSplit
+    : "50-50";
+
+  const rawHeroImagePos = pickSetting(s, "hero_image_pos", "left") as HeroImagePosMode;
+  const heroImagePos: HeroImagePosMode = ["left", "right", "top"].includes(rawHeroImagePos)
+    ? rawHeroImagePos
+    : "left";
+
+  const heroImageScale = clampInt(pickSetting(s, "hero_image_scale", "100"), 100, 100, 145);
+  const rawHeroImageFit = pickSetting(s, "hero_image_fit", "cover") as ImageFitMode;
+  const heroImageFit: ImageFitMode = ["cover", "contain"].includes(rawHeroImageFit) ? rawHeroImageFit : "cover";
+
+  const rawHeroImageFocus = pickSetting(s, "hero_image_focus", "center") as ImageFocusMode;
+  const heroImageFocus: ImageFocusMode = ["center", "top", "bottom"].includes(rawHeroImageFocus)
+    ? rawHeroImageFocus
+    : "center";
+
+  const bottomBannerHeight = clampInt(pickSetting(s, "bottom_banner_height", "300"), 300, 180, 540);
+  const rawBottomPos = pickSetting(s, "bottom_banner_img_pos", "right") as BottomBannerImgPosMode;
+  const bottomBannerImgPos: BottomBannerImgPosMode = ["right", "left"].includes(rawBottomPos)
+    ? rawBottomPos
+    : "right";
+  const bottomBannerImgScale = clampInt(pickSetting(s, "bottom_banner_img_scale", "100"), 100, 100, 145);
+
+  const rawCardImageFit = pickSetting(s, "card_image_fit", "cover") as ImageFitMode;
+  const cardImageFit: ImageFitMode = ["cover", "contain"].includes(rawCardImageFit) ? rawCardImageFit : "cover";
+  const cardImageScale = clampInt(pickSetting(s, "card_image_scale", "100"), 100, 80, 130);
+
+  // دکمه‌ها و موقعیت آن‌ها
+  const rawBtnSize = pickSetting(s, "btn_size", "md") as ButtonSizeMode;
+  const btnSize: ButtonSizeMode = ["sm", "md", "lg", "xl"].includes(rawBtnSize) ? rawBtnSize : "md";
+
+  const rawBtnRadiusCustom = pickSetting(s, "btn_radius_px", "");
+  const btnRadiusCustom =
+    rawBtnRadiusCustom !== "" && Number.isFinite(Number(rawBtnRadiusCustom))
+      ? Math.max(0, Math.min(999, Math.round(Number(rawBtnRadiusCustom))))
+      : null;
+
+  const rawBtnStyle = pickSetting(s, "btn_style", "solid") as ButtonStyleMode;
+  const btnStyle: ButtonStyleMode = ["solid", "outline", "shadow"].includes(rawBtnStyle) ? rawBtnStyle : "solid";
+
+  const rawHeroTextAlign = pickSetting(s, "hero_text_align", "right") as TextAlignMode;
+  const heroTextAlign: TextAlignMode = ["right", "center", "left"].includes(rawHeroTextAlign)
+    ? rawHeroTextAlign
+    : "right";
+
+  const rawHeroBtnAlign = pickSetting(s, "hero_btn_align", "start") as ButtonAlignMode;
+  const heroBtnAlign: ButtonAlignMode = ["start", "center", "end", "stretch"].includes(rawHeroBtnAlign)
+    ? rawHeroBtnAlign
+    : "start";
+
+  const rawHeroBtnOrder = pickSetting(s, "hero_btn_order", "primary-first") as HeroBtnOrderMode;
+  const heroBtnOrder: HeroBtnOrderMode = ["primary-first", "secondary-first"].includes(rawHeroBtnOrder)
+    ? rawHeroBtnOrder
+    : "primary-first";
+
+  const showHeroSecondary = pickSetting(s, "show_hero_secondary", "true") !== "false";
+
+  const rawBottomTextAlign = pickSetting(s, "bottom_text_align", "right") as TextAlignMode;
+  const bottomTextAlign: TextAlignMode = ["right", "center", "left"].includes(rawBottomTextAlign)
+    ? rawBottomTextAlign
+    : "right";
+
+  const rawCardBtnPos = pickSetting(s, "card_btn_pos", "inline") as CardBtnPosMode;
+  const cardBtnPos: CardBtnPosMode = ["inline", "full-bottom", "overlay", "centered"].includes(rawCardBtnPos)
+    ? rawCardBtnPos
+    : "inline";
+
+  const rawCardBtnSize = pickSetting(s, "card_btn_size", "md") as CardBtnSizeMode;
+  const cardBtnSize: CardBtnSizeMode = ["sm", "md", "lg"].includes(rawCardBtnSize) ? rawCardBtnSize : "md";
+
+  const rawCardBadgePos = pickSetting(s, "card_badge_pos", "default") as CardBadgePosMode;
+  const cardBadgePos: CardBadgePosMode = ["default", "swapped"].includes(rawCardBadgePos)
+    ? rawCardBadgePos
+    : "default";
+
+  const sectionOrder = parseSectionOrder(pickSetting(s, "section_order", DEFAULT_SECTION_ORDER.join(",")));
+
   const overlayRaw = Number(pickSetting(s, "header_bg_overlay", "55"));
   const headerBgOverlay = Number.isFinite(overlayRaw) ? Math.max(0, Math.min(85, Math.round(overlayRaw))) : 55;
+
+  const baseRadius = RADIUS_MAP[radiusStyle];
+  const resolvedBtnRadius = btnRadiusCustom !== null ? `${btnRadiusCustom}px` : baseRadius.btn;
+  const resolvedImgRadius =
+    cardImageRadiusCustom !== null ? `${cardImageRadiusCustom}px` : IMAGE_RADIUS_MAP[imageRadius].px;
 
   return {
     preset,
     layoutMode,
     cardAspect,
     radiusStyle,
-    radius: RADIUS_MAP[radiusStyle],
+    radius: { ...baseRadius, btn: resolvedBtnRadius },
     imageRadius,
-    imageRadiusPx: IMAGE_RADIUS_MAP[imageRadius].px,
+    imageRadiusPx: resolvedImgRadius,
+    cardImageRadiusCustom,
     cardStyle,
     headerStyle,
     gridColumns,
     gridGap,
+    fontBody,
+    fontHeading,
+    customFontUrl,
+    customFontName,
+    fontScale,
+    heroTitleSize,
+    sectionTitleSize,
+    headingWeight,
+    lineHeightMode,
+    headerHeight,
+    logoSize,
+    storeNameSize,
+    headerSticky,
+    headerNavAlign,
+    showHeaderSearch,
+    showHeaderNav,
+    containerWidth,
+    sectionSpacing,
+    heroHeight,
+    heroSplit,
+    heroImagePos,
+    heroImageScale,
+    heroImageFit,
+    heroImageFocus,
+    bottomBannerHeight,
+    bottomBannerImgPos,
+    bottomBannerImgScale,
+    cardImageFit,
+    cardImageScale,
+    btnSize,
+    btnRadiusCustom,
+    btnStyle,
+    heroTextAlign,
+    heroBtnAlign,
+    heroBtnOrder,
+    showHeroSecondary,
+    bottomTextAlign,
+    cardBtnPos,
+    cardBtnSize,
+    cardBadgePos,
+    sectionOrder,
     customBrandColor: pickHex(s, "custom_brand_color"),
     customBgColor: pickHex(s, "custom_bg_color"),
     customSurfaceColor: pickHex(s, "custom_surface_color"),
@@ -592,6 +1028,11 @@ export function gridClasses(cfg: StoreThemeConfig): string {
   return `grid ${cols} ${gap}`;
 }
 
+export function resolveFontStack(fontId: FontFamilyId, hasCustomFont: boolean): string {
+  if (fontId === "custom" && !hasCustomFont) return FONT_OPTIONS.vazirmatn.stack;
+  return FONT_OPTIONS[fontId]?.stack ?? FONT_OPTIONS.vazirmatn.stack;
+}
+
 export function themeCssVariables(cfg: StoreThemeConfig): Record<string, string> {
   const v = cfg.preset.vars;
   const bg = cfg.customBgColor || v.bg;
@@ -607,6 +1048,40 @@ export function themeCssVariables(cfg: StoreThemeConfig): Record<string, string>
   const headerInk = cfg.headerTextColor || (cfg.headerBgColor ? contrastFg(cfg.headerBgColor) : ink);
   const footerBg = cfg.footerBgColor || v.footerBg;
   const footerInk = cfg.footerTextColor || (cfg.footerBgColor ? contrastFg(cfg.footerBgColor) : v.footerInk);
+
+  const hasCustomFont = Boolean(cfg.customFontUrl);
+  const bodyFont = resolveFontStack(cfg.fontBody, hasCustomFont);
+  const headingFont =
+    cfg.fontHeading === "same" ? bodyFont : resolveFontStack(cfg.fontHeading, hasCustomFont);
+
+  const btnSpec = BTN_SIZE_MAP[cfg.btnSize];
+  const heroBtnJustify =
+    cfg.heroBtnAlign === "center"
+      ? "center"
+      : cfg.heroBtnAlign === "end"
+      ? "flex-end"
+      : "flex-start";
+  const bottomBtnJustify =
+    cfg.bottomTextAlign === "center"
+      ? "center"
+      : cfg.bottomTextAlign === "left"
+      ? "flex-end"
+      : "flex-start";
+
+  const orderMap: Record<HomeSectionKey, string> = {
+    hero: "1",
+    perks: "2",
+    categories: "3",
+    featured: "4",
+    latest: "5",
+    bottom: "6",
+  };
+  cfg.sectionOrder.forEach((sec, idx) => {
+    orderMap[sec] = String(idx + 1);
+  });
+
+  const cardBtnDim =
+    cfg.cardBtnSize === "sm" ? "32px" : cfg.cardBtnSize === "lg" ? "44px" : "38px";
 
   return {
     "--background": bg,
@@ -631,5 +1106,177 @@ export function themeCssVariables(cfg: StoreThemeConfig): Record<string, string>
     "--radius-btn": cfg.radius.btn,
     "--radius-badge": cfg.radius.badge,
     "--radius-img": cfg.imageRadiusPx,
+    // Typography
+    "--font-body": bodyFont,
+    "--font-heading": headingFont,
+    "--font-scale": `${cfg.fontScale}%`,
+    "--hero-title-size": `${cfg.heroTitleSize}px`,
+    "--section-title-size": `${cfg.sectionTitleSize}px`,
+    "--heading-weight": cfg.headingWeight,
+    "--body-line-height": LINE_HEIGHT_MAP[cfg.lineHeightMode].val,
+    // Header & Layout Dimensions
+    "--header-height": `${cfg.headerHeight}px`,
+    "--logo-size": `${cfg.logoSize}px`,
+    "--store-name-size": `${cfg.storeNameSize}px`,
+    "--container-max": CONTAINER_WIDTH_MAP[cfg.containerWidth].px,
+    "--section-py": SECTION_SPACING_MAP[cfg.sectionSpacing].py,
+    // Images & Media
+    "--hero-height": `${cfg.heroHeight}px`,
+    "--hero-cols": HERO_SPLIT_MAP[cfg.heroSplit].cols,
+    "--hero-img-scale": String(cfg.heroImageScale / 100),
+    "--hero-img-fit": cfg.heroImageFit,
+    "--hero-img-focus": cfg.heroImageFocus,
+    "--bottom-banner-height": `${cfg.bottomBannerHeight}px`,
+    "--bottom-img-scale": String(cfg.bottomBannerImgScale / 100),
+    "--card-img-fit": cfg.cardImageFit,
+    "--card-img-scale": String(cfg.cardImageScale / 100),
+    // Buttons & Alignment
+    "--btn-py": btnSpec.py,
+    "--btn-px": btnSpec.px,
+    "--btn-font": btnSpec.font,
+    "--btn-min-h": btnSpec.minH,
+    "--hero-text-align": cfg.heroTextAlign,
+    "--hero-btn-justify": heroBtnJustify,
+    "--bottom-text-align": cfg.bottomTextAlign,
+    "--bottom-btn-justify": bottomBtnJustify,
+    "--card-btn-dim": cardBtnDim,
+    // Section Order
+    "--order-hero": orderMap.hero,
+    "--order-perks": orderMap.perks,
+    "--order-categories": orderMap.categories,
+    "--order-featured": orderMap.featured,
+    "--order-latest": orderMap.latest,
+    "--order-bottom": orderMap.bottom,
   };
 }
+
+export function themeDataAttributes(cfg: StoreThemeConfig): Record<string, string> {
+  return {
+    "data-theme": cfg.preset.id,
+    "data-dark": cfg.preset.dark ? "true" : "false",
+    "data-card-style": cfg.cardStyle,
+    "data-btn-style": cfg.btnStyle,
+    "data-btn-size": cfg.btnSize,
+    "data-header-sticky": cfg.headerSticky ? "true" : "false",
+    "data-header-nav-align": cfg.headerNavAlign,
+    "data-hero-img-pos": cfg.heroImagePos,
+    "data-hero-btn-order": cfg.heroBtnOrder,
+    "data-hero-btn-full": cfg.heroBtnAlign === "stretch" ? "true" : "false",
+    "data-bottom-img-pos": cfg.bottomBannerImgPos,
+    "data-card-btn-pos": cfg.cardBtnPos,
+    "data-card-btn-size": cfg.cardBtnSize,
+    "data-card-badge-pos": cfg.cardBadgePos,
+  };
+}
+
+export const APPEARANCE_TEXT_KEYS = [
+  "store_name",
+  "store_tagline",
+  "store_logo",
+  "theme_preset",
+  "store_layout",
+  "card_aspect",
+  "radius_style",
+  "image_radius",
+  "card_image_radius_px",
+  "card_style",
+  "header_style",
+  "grid_columns",
+  "grid_gap",
+  // Typography
+  "font_body",
+  "font_heading",
+  "custom_font_url",
+  "custom_font_name",
+  "font_scale",
+  "hero_title_size",
+  "section_title_size",
+  "heading_weight",
+  "line_height_mode",
+  // Header & Dimensions
+  "header_height",
+  "logo_size",
+  "store_name_size",
+  "header_nav_align",
+  "container_width",
+  "section_spacing",
+  // Images
+  "hero_height",
+  "hero_split",
+  "hero_image_pos",
+  "hero_image_scale",
+  "hero_image_fit",
+  "hero_image_focus",
+  "bottom_banner_height",
+  "bottom_banner_img_pos",
+  "bottom_banner_img_scale",
+  "card_image_fit",
+  "card_image_scale",
+  // Buttons
+  "btn_size",
+  "btn_radius_px",
+  "btn_style",
+  "hero_text_align",
+  "hero_btn_align",
+  "hero_btn_order",
+  "bottom_text_align",
+  "card_btn_pos",
+  "card_btn_size",
+  "card_badge_pos",
+  // Order
+  "section_order",
+  // Colors
+  "custom_brand_color",
+  "custom_bg_color",
+  "custom_surface_color",
+  "custom_ink_color",
+  "announcement_bg_color",
+  "header_bg_color",
+  "header_text_color",
+  "footer_bg_color",
+  "footer_text_color",
+  // Media & Texts
+  "header_bg_image",
+  "header_bg_overlay",
+  "hero_image_url",
+  "hero_eyebrow",
+  "hero_title",
+  "hero_subtitle",
+  "hero_button_text",
+  "hero_button_link",
+  "hero_secondary_text",
+  "bottom_banner_image",
+  "bottom_banner_title",
+  "bottom_banner_subtitle",
+  "bottom_banner_button",
+  "categories_title",
+  "featured_title",
+  "latest_title",
+  "perk_1_title",
+  "perk_1_desc",
+  "perk_2_title",
+  "perk_2_desc",
+  "perk_3_title",
+  "perk_3_desc",
+  "perk_4_title",
+  "perk_4_desc",
+  "footer_copyright",
+  "brand_story",
+  "featured_product_id",
+  "announcement_text",
+] as const;
+
+export const APPEARANCE_BOOL_KEYS = [
+  "show_announcement",
+  "show_categories",
+  "show_perks",
+  "show_featured",
+  "show_latest",
+  "show_bottom_banner",
+  "show_card_brand",
+  "show_quick_add",
+  "header_sticky",
+  "show_header_search",
+  "show_header_nav",
+  "show_hero_secondary",
+] as const;

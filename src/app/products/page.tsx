@@ -112,7 +112,7 @@ export default async function ProductsPage({
   const totalActiveProducts = await db.product.count({ where: { active: true } });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6">
+    <div className="t-container py-6">
       <nav className="flex items-center gap-1.5 text-sm text-slate-500 mb-4">
         <Link href="/" className="hover:text-indigo-600 flex items-center gap-1">
           <HomeIcon className="w-4 h-4" /> خانه

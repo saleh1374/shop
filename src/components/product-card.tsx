@@ -161,12 +161,12 @@ export default function ProductCard({
       onMouseLeave={() => setHovered(false)}
     >
       {/* علاقه‌مندی */}
-      <div className={`absolute z-10 ${imageInset ? "top-4 left-4" : "top-2.5 left-2.5"}`}>
+      <div className={`t-card-wishlist absolute z-10 ${imageInset ? "top-4 left-4" : "top-2.5 left-2.5"}`}>
         <WishlistButton productId={product.id} initialWished={initialWished} size="sm" />
       </div>
 
       {/* برچسب تخفیف / ناموجود */}
-      <div className={`absolute z-10 flex flex-col gap-1 ${imageInset ? "top-4 right-4" : "top-2.5 right-2.5"}`}>
+      <div className={`t-card-badges absolute z-10 flex flex-col gap-1 ${imageInset ? "top-4 right-4" : "top-2.5 right-2.5"}`}>
         {hasSale && (
           <span className="bg-rose-600 text-white text-[11px] font-bold px-2 py-0.5 t-badge tracking-tight">
             {toFa(discountPct)}٪−
@@ -180,37 +180,55 @@ export default function ProductCard({
       </div>
 
       {/* قاب تصویر واقعی با نرمی قابل تنظیم و افکت نرم نمایش تصویر دوم */}
-      <Link
-        href={`/products/${product.slug}`}
-        className={`relative ${ASPECT_CLASS[aspect]} t-surface-alt t-img-frame overflow-hidden block`}
-      >
-        {primaryImage ? (
-          <>
-            <Image
-              src={primaryImage}
-              alt={product.name}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className={`object-cover transition-all duration-500 ease-out ${
-                hovered && secondaryImage ? "opacity-0 scale-105" : "opacity-100 group-hover:scale-[1.04]"
-              }`}
-            />
-            {secondaryImage && (
+      <div className="relative">
+        <Link
+          href={`/products/${product.slug}`}
+          className={`relative ${ASPECT_CLASS[aspect]} t-surface-alt t-img-frame overflow-hidden block`}
+        >
+          {primaryImage ? (
+            <>
               <Image
-                src={secondaryImage}
-                alt={`${product.name} - نمای دوم`}
+                src={primaryImage}
+                alt={product.name}
                 fill
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                className={`object-cover transition-all duration-500 ease-out ${
-                  hovered ? "opacity-100 scale-[1.04]" : "opacity-0 scale-100"
+                className={`t-card-img transition-all duration-500 ease-out ${
+                  hovered && secondaryImage ? "opacity-0" : "opacity-100 t-card-img-hover"
                 }`}
               />
-            )}
-          </>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center t-muted text-xs">بدون تصویر</div>
+              {secondaryImage && (
+                <Image
+                  src={secondaryImage}
+                  alt={`${product.name} - نمای دوم`}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                  className={`t-card-img transition-all duration-500 ease-out ${
+                    hovered ? "opacity-100 t-card-img-hover" : "opacity-0"
+                  }`}
+                />
+              )}
+            </>
+          ) : (
+            <div className="w-full h-full flex items-center justify-center t-muted text-xs">بدون تصویر</div>
+          )}
+        </Link>
+
+        {/* دکمه خرید سریع شناور روی گوشه تصویر (در حالت overlay فعال می‌شود) */}
+        {showQuickAdd && product.stock > 0 && (
+          <div className="t-card-btn-overlay-wrap absolute bottom-2.5 left-2.5 z-10">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={pending}
+              aria-label="افزودن به سبد خرید"
+              title="افزودن به سبد خرید"
+              className="t-card-quick-btn-inline t-btn t-cta-primary shadow-md flex items-center justify-center transition disabled:opacity-50"
+            >
+              <CartIcon className="w-4 h-4" />
+            </button>
+          </div>
         )}
-      </Link>
+      </div>
 
       {/* جزئیات محصول */}
       <div className={`${imageInset ? "pt-3 px-1.5 pb-1.5" : "p-3.5"} flex flex-col gap-1.5 flex-1`}>
@@ -236,25 +254,43 @@ export default function ProductCard({
         )}
 
         <div
-          className="mt-auto pt-2.5 border-t flex items-end justify-between gap-2"
+          className="mt-auto pt-2.5 border-t flex flex-col gap-2"
           style={{ borderColor: "var(--border-color)" }}
         >
-          <div className="min-w-0">
-            {hasSale && <div className="text-[11px] t-muted line-through leading-tight">{toToman(product.price)}</div>}
-            <div className="text-sm sm:text-[15px] font-black t-ink truncate">{toToman(price)}</div>
+          <div className="flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              {hasSale && <div className="text-[11px] t-muted line-through leading-tight">{toToman(product.price)}</div>}
+              <div className="text-sm sm:text-[15px] font-black t-ink truncate">{toToman(price)}</div>
+            </div>
+
+            {showQuickAdd && product.stock > 0 && (
+              <div className="t-card-btn-inline-wrap shrink-0">
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={pending}
+                  aria-label="افزودن به سبد خرید"
+                  title="افزودن به سبد خرید"
+                  className="t-card-quick-btn-inline t-btn t-accent-soft hover:bg-[var(--brand)] hover:text-[var(--brand-fg)] flex items-center justify-center transition disabled:opacity-50"
+                >
+                  <CartIcon className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
 
           {showQuickAdd && product.stock > 0 && (
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={pending}
-              aria-label="افزودن به سبد خرید"
-              title="افزودن به سبد خرید"
-              className="w-9 h-9 t-btn t-accent-soft hover:bg-[var(--brand)] hover:text-[var(--brand-fg)] flex items-center justify-center transition shrink-0 disabled:opacity-50"
-            >
-              <CartIcon className="w-4 h-4" />
-            </button>
+            <div className="t-card-btn-full-wrap">
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={pending}
+                className="t-card-quick-btn-full w-full t-btn t-cta-primary text-xs font-bold flex items-center justify-center gap-1.5 px-3 py-2 transition disabled:opacity-50"
+              >
+                <CartIcon className="w-3.5 h-3.5" />
+                {pending ? "..." : "افزودن به سبد"}
+              </button>
+            </div>
           )}
         </div>
       </div>

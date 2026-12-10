@@ -37,7 +37,7 @@ export default async function Footer() {
       className="mt-20 border-t border-white/10"
       style={{ backgroundColor: "var(--footer-bg)", color: "var(--footer-ink)" }}
     >
-      <div className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+      <div className="t-container py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
         <div>
           <div className="flex items-center gap-2.5 mb-3">
             {storeLogo ? (
@@ -152,7 +152,7 @@ export default async function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 py-5 flex flex-wrap items-center justify-between gap-2 text-xs opacity-70">
+        <div className="t-container py-5 flex flex-wrap items-center justify-between gap-2 text-xs opacity-70">
           <span>{footerCopyright || `تمامی حقوق برای «${storeName}» محفوظ است.`}</span>
           {storeTagline && <span>{storeTagline}</span>}
         </div>
