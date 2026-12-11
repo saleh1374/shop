@@ -4,24 +4,477 @@
 @import "@fontsource/vazirmatn/700.css";
 @import "@fontsource/vazirmatn/800.css";
 @import "@fontsource/vazirmatn/900.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/rubik/400.css";
+@import "@fontsource/rubik/500.css";
+@import "@fontsource/rubik/700.css";
+@import "@fontsource/rubik/800.css";
+@import "@fontsource/readex-pro/400.css";
+@import "@fontsource/readex-pro/500.css";
+@import "@fontsource/readex-pro/700.css";
+@import "@fontsource/noto-naskh-arabic/400.css";
+@import "@fontsource/noto-naskh-arabic/600.css";
+@import "@fontsource/noto-naskh-arabic/700.css";
+@import "@fontsource/amiri/400.css";
+@import "@fontsource/amiri/700.css";
+@import "@fontsource/baloo-bhaijaan-2/400.css";
+@import "@fontsource/baloo-bhaijaan-2/600.css";
+@import "@fontsource/baloo-bhaijaan-2/700.css";
+@import "@fontsource/baloo-bhaijaan-2/800.css";
+@import "@fontsource/lalezar/400.css";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fafaf9;
+  --foreground: #18181b;
+  --surface: #ffffff;
+  --surface-alt: #f4f4f2;
+  --ink: #18181b;
+  --muted: #71717a;
+  --border-color: #e5e5e2;
+  --brand: #18181b;
+  --brand-hover: #27272a;
+  --brand-fg: #ffffff;
+  --accent-soft: #f4f4f5;
+  --accent-text: #18181b;
+  --footer-bg: #141416;
+  --footer-ink: #d4d4d8;
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-badge: 8px;
+  --radius-img: 0px;
+  /* Typography */
+  --font-body: "Vazirmatn", system-ui, sans-serif;
+  --font-heading: "Vazirmatn", system-ui, sans-serif;
+  --font-scale: 100%;
+  --hero-title-size: 40px;
+  --section-title-size: 24px;
+  --heading-weight: 900;
+  --body-line-height: 1.7;
+  /* Header & Container */
+  --header-height: 70px;
+  --logo-size: 40px;
+  --store-name-size: 17px;
+  --container-max: 1280px;
+  --section-py: 32px;
+  /* Images */
+  --hero-height: 440px;
+  --hero-cols: minmax(0, 1fr) minmax(0, 1fr);
+  --hero-img-scale: 1;
+  --hero-img-fit: cover;
+  --hero-img-focus: center;
+  --bottom-banner-height: 300px;
+  --bottom-img-scale: 1;
+  --card-img-fit: cover;
+  --card-img-scale: 1;
+  /* Buttons & Alignment */
+  --btn-py: 12px;
+  --btn-px: 24px;
+  --btn-font: 14px;
+  --btn-min-h: 44px;
+  --hero-text-align: right;
+  --hero-btn-justify: flex-start;
+  --bottom-text-align: right;
+  --bottom-btn-justify: flex-start;
+  --card-btn-dim: 38px;
+  /* Home Section Orders */
+  --order-hero: 1;
+  --order-perks: 2;
+  --order-categories: 3;
+  --order-featured: 4;
+  --order-latest: 5;
+  --order-bottom: 6;
 }
 
 html {
-  font-family: "Vazirmatn", system-ui, sans-serif;
+  font-family: var(--font-body);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-family: var(--font-body);
+}
+
+/* اعمال فونت و مقیاس متن فقط روی بخش فروشگاه (پنل مدیریت همیشه خوانا و ثابت می‌ماند) */
+[data-storefront-shell="true"] {
+  font-family: var(--font-body);
+  font-size: var(--font-scale);
+  line-height: var(--body-line-height);
+}
+
+[data-storefront-shell="true"] h1,
+[data-storefront-shell="true"] h2,
+[data-storefront-shell="true"] h3,
+[data-storefront-shell="true"] .t-heading {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+}
+
+[data-admin-shell="true"],
+[data-customizer-drawer="true"] {
+  font-family: "Vazirmatn", system-ui, sans-serif !important;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* کانتینر و فاصله بخش‌های فروشگاه */
+.t-container {
+  max-width: var(--container-max, 1280px);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  width: 100%;
+}
+
+.t-section {
+  padding-block: var(--section-py, 32px);
+}
+
+.t-hero-title {
+  font-size: clamp(24px, 4vw, var(--hero-title-size, 40px));
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight, 900);
+  line-height: 1.25;
+}
+
+.t-section-title {
+  font-size: clamp(18px, 2.2vw, var(--section-title-size, 24px));
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight, 900);
+}
+
+/* هدر پویا */
+.t-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+[data-header-sticky="false"] .t-site-header {
+  position: relative;
+}
+
+.t-header-bar {
+  min-height: var(--header-height, 70px);
+  padding-block: 8px;
+}
+
+.t-header-logo-box {
+  width: var(--logo-size, 40px);
+  height: var(--logo-size, 40px);
+}
+
+.t-store-name {
+  font-size: var(--store-name-size, 17px);
+  font-family: var(--font-heading);
+}
+
+[data-header-nav-align="center"] .t-header-nav {
+  justify-content: center;
+}
+
+/* هیرو پویا (نسبت تقسیم، جایگاه عکس، ارتفاع، زوم و دکمه‌ها) */
+.t-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: stretch;
+}
+
+@media (min-width: 768px) {
+  .t-hero-grid {
+    grid-template-columns: var(--hero-cols, minmax(0, 1fr) minmax(0, 1fr));
+  }
+}
+
+[data-hero-img-pos="top"] .t-hero-grid {
+  grid-template-columns: 1fr !important;
+}
+
+[data-hero-img-pos="right"] .t-hero-media,
+[data-hero-img-pos="top"] .t-hero-media {
+  order: -1;
+}
+
+.t-hero-media {
+  min-height: min(var(--hero-height, 440px), 340px);
+}
+
+@media (min-width: 768px) {
+  .t-hero-media {
+    min-height: var(--hero-height, 440px);
+  }
+}
+
+.t-hero-img {
+  object-fit: var(--hero-img-fit, cover);
+  object-position: var(--hero-img-focus, center);
+  transform: scale(var(--hero-img-scale, 1));
+  transition: transform 0.35s ease;
+}
+
+.t-hero-content {
+  text-align: var(--hero-text-align, right);
+}
+
+.t-hero-content[style],
+.t-hero-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.t-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: var(--hero-btn-justify, flex-start);
+}
+
+@media (max-width: 639px) {
+  .t-hero-actions {
+    width: 100%;
+  }
+  .t-hero-actions > a,
+  .t-hero-actions > button {
+    flex: 1 1 135px;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+[data-hero-btn-order="secondary-first"] .t-hero-actions {
+  flex-direction: row-reverse;
+}
+
+[data-hero-btn-full="true"] .t-hero-actions > a,
+[data-hero-btn-full="true"] .t-hero-actions > button {
+  flex: 1 1 160px;
+  text-align: center;
+  justify-content: center;
+}
+
+/* بنر پایین پویا */
+.t-bottom-media {
+  min-height: min(var(--bottom-banner-height, 300px), 240px);
+}
+
+@media (min-width: 768px) {
+  .t-bottom-media {
+    min-height: var(--bottom-banner-height, 300px);
+  }
+  [data-bottom-img-pos="left"] .t-bottom-media {
+    order: 2;
+  }
+}
+
+.t-bottom-img {
+  transform: scale(var(--bottom-img-scale, 1));
+  transition: transform 0.35s ease;
+}
+
+.t-bottom-content {
+  text-align: var(--bottom-text-align, right);
+}
+
+.t-bottom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--bottom-btn-justify, flex-start);
+}
+
+/* دکمه‌های اصلی پویا (اندازه و استایل) */
+.t-cta-btn {
+  padding: var(--btn-py, 12px) var(--btn-px, 24px);
+  font-size: var(--btn-font, 14px);
+  min-height: var(--btn-min-h, 44px);
+  border-radius: var(--radius-btn);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.t-cta-primary {
+  background-color: var(--brand);
+  color: var(--brand-fg);
+  border: 2px solid var(--brand);
+}
+
+.t-cta-primary:hover {
+  background-color: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
+
+[data-btn-style="outline"] .t-cta-primary {
+  background-color: transparent;
+  color: var(--brand);
+  border: 2px solid var(--brand);
+}
+
+[data-btn-style="outline"] .t-cta-primary:hover {
+  background-color: var(--brand);
+  color: var(--brand-fg);
+}
+
+[data-btn-style="shadow"] .t-cta-primary {
+  box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--brand) 65%, transparent);
+}
+
+[data-btn-style="shadow"] .t-cta-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -8px color-mix(in srgb, var(--brand) 75%, transparent);
+}
+
+/* تصاویر و دکمه‌های کارت محصول */
+.t-card-img {
+  object-fit: var(--card-img-fit, cover);
+  transform: scale(var(--card-img-scale, 1));
+}
+
+.group:hover .t-card-img-hover {
+  transform: scale(calc(var(--card-img-scale, 1) * 1.04));
+}
+
+/* جابه‌جایی گوشه برچسب تخفیف و قلب روی کارت محصول */
+[data-card-badge-pos="swapped"] .t-card-wishlist {
+  left: auto !important;
+  right: 0.625rem !important;
+}
+
+[data-card-badge-pos="swapped"] .t-card-badges {
+  right: auto !important;
+  left: 0.625rem !important;
+}
+
+/* موقعیت و اندازه دکمه خرید سریع روی کارت محصول */
+.t-card-quick-btn-inline {
+  width: var(--card-btn-dim, 38px);
+  height: var(--card-btn-dim, 38px);
+}
+
+.t-card-quick-btn-full {
+  min-height: var(--card-btn-dim, 38px);
+}
+
+[data-card-btn-pos="inline"] .t-card-btn-full-wrap,
+[data-card-btn-pos="inline"] .t-card-btn-overlay-wrap {
+  display: none;
+}
+
+[data-card-btn-pos="full-bottom"] .t-card-btn-inline-wrap,
+[data-card-btn-pos="full-bottom"] .t-card-btn-overlay-wrap {
+  display: none;
+}
+
+[data-card-btn-pos="centered"] .t-card-btn-inline-wrap,
+[data-card-btn-pos="centered"] .t-card-btn-overlay-wrap {
+  display: none;
+}
+
+[data-card-btn-pos="centered"] .t-card-btn-full-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+[data-card-btn-pos="centered"] .t-card-quick-btn-full {
+  width: auto;
+  padding-inline: 1.25rem;
+}
+
+[data-card-btn-pos="overlay"] .t-card-btn-inline-wrap,
+[data-card-btn-pos="overlay"] .t-card-btn-full-wrap {
+  display: none;
+}
+
+[data-card-btn-pos="overlay"] .t-card-btn-overlay-wrap {
+  display: flex;
+}
+
+/* Theme utility classes for editorial storefront */
+.t-surface {
+  background-color: var(--surface);
+}
+.t-surface-alt {
+  background-color: var(--surface-alt);
+}
+.t-border {
+  border-color: var(--border-color);
+}
+.t-ink {
+  color: var(--ink);
+}
+.t-muted {
+  color: var(--muted);
+}
+.t-brand-bg {
+  background-color: var(--brand);
+  color: var(--brand-fg);
+}
+.t-brand-bg:hover {
+  background-color: var(--brand-hover);
+}
+.t-brand-text {
+  color: var(--accent-text);
+}
+.t-accent-soft {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.t-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+}
+.t-product-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+}
+[data-card-style="elevated"] .t-product-card {
+  border-color: transparent;
+  box-shadow: 0 8px 26px -12px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+[data-card-style="minimal"] .t-product-card {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.t-img-frame {
+  border-radius: var(--radius-img);
+}
+.t-btn {
+  border-radius: var(--radius-btn);
+}
+.t-badge {
+  border-radius: var(--radius-badge);
+}
+
+/* Keep legacy light utility surfaces harmonious under dark storefront skin (midnight), while keeping Admin untouched */
+[data-dark="true"] main:not([data-admin-shell] *) .bg-white {
+  background-color: var(--surface);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .bg-slate-50 {
+  background-color: var(--surface-alt);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .border-slate-200,
+[data-dark="true"] main:not([data-admin-shell] *) .border-slate-100 {
+  border-color: var(--border-color);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-900,
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-800 {
+  color: var(--ink);
+}
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-600,
+[data-dark="true"] main:not([data-admin-shell] *) .text-slate-500 {
+  color: var(--muted);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 input,
@@ -33,13 +486,51 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+
+[data-admin-shell="true"] input:focus,
+[data-admin-shell="true"] select:focus,
+[data-admin-shell="true"] textarea:focus,
+[data-customizer-drawer="true"] input:focus,
+[data-customizer-drawer="true"] select:focus,
+[data-customizer-drawer="true"] textarea:focus {
   border-color: #4f46e5 !important;
-  box-shadow: 0 0 0 3px rgb(79 70 229 / 0.12);
+  box-shadow: 0 0 0 3px rgb(79 70 229 / 0.14);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.22s ease-out both;
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft 0.22s ease-out both;
 }
 
 @media print {
   header,
   footer,
+  aside,
   .no-print {
     display: none !important;
   }
@@ -50,4 +541,53 @@ textarea:focus {
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* بهینه‌سازی اختصاصی اندازه فونت، حاشیه‌ها و دکمه‌ها در نسخه موبایل فروشگاه (بدون تغییر در دسکتاپ یا پنل مدیریت) */
+@media (max-width: 639px) {
+  html:has([data-storefront-shell="true"]) {
+    font-size: 14.25px;
+  }
+
+  [data-storefront-shell="true"] {
+    overflow-x: clip;
+  }
+
+  [data-storefront-shell="true"] .t-container {
+    padding-inline: 0.75rem;
+  }
+
+  [data-storefront-shell="true"] .t-section {
+    padding-block: 18px;
+  }
+
+  [data-storefront-shell="true"] .t-hero-title {
+    font-size: clamp(19px, 5.2vw, 24px);
+    line-height: 1.32;
+  }
+
+  [data-storefront-shell="true"] .t-section-title {
+    font-size: clamp(15.5px, 4vw, 19px);
+    line-height: 1.35;
+  }
+
+  [data-storefront-shell="true"] .t-cta-btn {
+    min-height: 40px;
+    padding: 9px 15px;
+    font-size: 13px;
+  }
+
+  [data-storefront-shell="true"] .t-card-quick-btn-inline {
+    width: 34px;
+    height: 34px;
+  }
 }

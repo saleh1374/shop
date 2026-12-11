@@ -5,7 +5,7 @@ import { createContext, useContext, useState, useCallback } from "react";
 type ToastType = "success" | "error" | "info";
 
 type Toast = {
-  id: number;
+  id: string;
   message: string;
   type: ToastType;
 };
@@ -24,14 +24,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toast = useCallback((message: string, type: ToastType = "info") => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
   }, []);
 
-  const remove = (id: number) => {
+  const remove = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
@@ -44,14 +44,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-2 pointer-events-none sm:left-auto sm:right-4 sm:w-96">
+      <div className="fixed bottom-4 left-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none sm:left-auto sm:right-4 sm:w-96 no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`${colors[t.type]} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-bold pointer-events-auto animate-in slide-in-from-bottom-5 fade-in duration-300 cursor-pointer`}
+            role="status"
+            className={`${colors[t.type]} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-bold pointer-events-auto animate-fade-in cursor-pointer flex items-center justify-between gap-2`}
             onClick={() => remove(t.id)}
           >
-            {t.message}
+            <span>{t.message}</span>
+            <span className="text-xs opacity-75">✕</span>
           </div>
         ))}
       </div>

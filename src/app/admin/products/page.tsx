@@ -1,162 +1,159 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { toFa, toToman } from "@/lib/format";
-import Image from "next/image";
-import DeleteButton from "@/components/admin-delete-button";
+import { getSettings, setting } from "@/lib/settings";
+import { toFa } from "@/lib/format";
 import ProductFilters from "@/components/product-filters";
-import BulkActionsWrapper from "@/components/bulk-actions-wrapper";
-import { EditIcon, PlusIcon } from "@/components/icons";
+import AdminProductsTable from "@/components/admin-products-table";
+import { PlusIcon, WarehouseIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+
+const PER_PAGE = 15;
 
 export default async function AdminProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; category?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; status?: string; stock?: string; sort?: string; page?: string }>;
 }) {
-  await requireAdmin();
   const sp = await searchParams;
-  const q = sp.q;
+  const q = sp.q?.trim() ?? "";
   const category = sp.category ?? "";
   const status = sp.status ?? "";
+  const stock = sp.stock ?? "";
+  const sort = sp.sort ?? "newest";
   const page = Math.max(1, Number(sp.page) || 1);
-  const perPage = 15;
 
-  const categories = await db.category.findMany({ orderBy: { name: "asc" } });
+  const s = await getSettings();
+  const lowThreshold = Math.max(1, Number(setting(s, "low_stock_threshold", "3")) || 3);
 
-  const where = {
-    ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
-    ...(category ? { categoryId: category } : {}),
-    ...(status === "active"
-      ? { active: true }
-      : status === "inactive"
-        ? { active: false }
-        : {}),
-  };
-  const [total, products] = await Promise.all([
-    db.product.count({ where }),
+  const where: Record<string, unknown> = {};
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { brand: { contains: q, mode: "insensitive" } },
+      { sku: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  if (category) where.categoryId = category;
+  if (status === "active") where.active = true;
+  else if (status === "inactive") where.active = false;
+  else if (status === "featured") where.featured = true;
+  else if (status === "sale") where.salePrice = { not: null };
+
+  if (stock === "out") where.stock = 0;
+  else if (stock === "low") where.stock = { gt: 0, lte: lowThreshold };
+  else if (stock === "in") where.stock = { gt: 0 };
+
+  const orderBy =
+    sort === "price_asc"
+      ? { price: "asc" as const }
+      : sort === "price_desc"
+      ? { price: "desc" as const }
+      : sort === "stock_asc"
+      ? { stock: "asc" as const }
+      : sort === "views"
+      ? { views: "desc" as const }
+      : { createdAt: "desc" as const };
+
+  const [products, total, categories] = await Promise.all([
     db.product.findMany({
       where,
-      include: { images: { select: { url: true }, orderBy: { sortOrder: "asc" } }, category: true },
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * perPage,
-      take: perPage,
+      include: {
+        category: { select: { name: true } },
+        images: { select: { url: true }, orderBy: { sortOrder: "asc" }, take: 1 },
+      },
+      orderBy,
+      skip: (page - 1) * PER_PAGE,
+      take: PER_PAGE,
+    }),
+    db.product.count({ where }),
+    db.category.findMany({
+      include: { parent: { select: { name: true } } },
+      orderBy: [{ parentId: "asc" }, { name: "asc" }],
     }),
   ]);
-  const pages = Math.max(1, Math.ceil(total / perPage));
 
-  const mkHref = (extra: Record<string, string>) => {
-    const p = new URLSearchParams();
-    if (q) p.set("q", q);
-    if (category) p.set("category", category);
-    if (status) p.set("status", status);
-    for (const [k, v] of Object.entries(extra)) p.set(k, v);
-    return `/admin/products?${p.toString()}`;
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const catOptions = categories.map((c) => ({ id: c.id, name: c.name, parentName: c.parent?.name ?? null }));
+
+  const pageUrl = (p: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (category) params.set("category", category);
+    if (status) params.set("status", status);
+    if (stock) params.set("stock", stock);
+    if (sort && sort !== "newest") params.set("sort", sort);
+    if (p > 1) params.set("page", String(p));
+    const qs = params.toString();
+    return qs ? `/admin/products?${qs}` : "/admin/products";
   };
 
+  const rows = products.map((p) => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    sku: p.sku,
+    price: p.price,
+    salePrice: p.salePrice,
+    stock: p.stock,
+    lowStockThreshold: p.lowStockThreshold,
+    active: p.active,
+    featured: p.featured,
+    views: p.views,
+    categoryName: p.category?.name ?? null,
+    image: p.images[0]?.url ?? null,
+  }));
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-        <h1 className="text-2xl font-black text-slate-800">محصولات ({toFa(total)})</h1>
-        <div className="flex items-center gap-2 flex-wrap">
-          <ProductFilters q={q} category={category} status={status} categories={categories} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-black text-slate-900">مدیریت محصولات ({toFa(total)})</h1>
+          <p className="text-xs text-slate-500 mt-0.5">افزودن، ویرایش، کپی و عملیات دسته‌ای روی محصولات</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin/inventory"
+            className="inline-flex items-center gap-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl"
+          >
+            <WarehouseIcon className="w-4 h-4" />
+            ویرایش سریع موجودی
+          </Link>
           <Link
             href="/admin/products/new"
-            className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition"
+            className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl"
           >
-            <PlusIcon className="w-4 h-4" /> محصول جدید
+            <PlusIcon className="w-4 h-4" />
+            افزودن محصول
           </Link>
         </div>
       </div>
 
-      <BulkActionsWrapper
-        ids={products.map((p) => p.id)}
-      />
+      <ProductFilters categories={catOptions} q={q} category={category} status={status} stock={stock} sort={sort} />
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-slate-500 text-xs">
-              <th className="text-center p-4 w-10">
-                <input type="checkbox" className="bulk-toggle w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-              </th>
-              <th className="text-right p-4 font-bold">محصول</th>
-              <th className="text-right p-4 font-bold hidden md:table-cell">دسته</th>
-              <th className="text-right p-4 font-bold">قیمت</th>
-              <th className="text-right p-4 font-bold">موجودی</th>
-              <th className="text-right p-4 font-bold hidden sm:table-cell">وضعیت</th>
-              <th className="p-4"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                <td className="p-4 text-center">
-                  <input
-                    type="checkbox"
-                    value={p.id}
-                    className="bulk-item w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                </td>
-                <td className="p-4">
-                  <Link href={`/admin/products/${p.id}/edit`} className="flex items-center gap-3">
-                    <span className="relative w-12 h-12 rounded-xl overflow-hidden bg-slate-100 shrink-0">
-                      {p.images[0] && (
-                        <Image src={p.images[0].url} alt={p.name} fill sizes="48px" className="object-cover" />
-                      )}
-                    </span>
-                    <span className="font-bold text-slate-800 line-clamp-2 hover:text-indigo-700">{p.name}</span>
-                  </Link>
-                </td>
-                <td className="p-4 text-slate-500 hidden md:table-cell">{p.category?.name ?? "-"}</td>
-                <td className="p-4 font-extrabold text-slate-800">
-                  {toToman(p.salePrice && p.salePrice < p.price ? p.salePrice : p.price)}
-                </td>
-                <td className="p-4">
-                  <span className={`font-bold ${p.stock === 0 ? "text-red-600" : p.stock <= 3 ? "text-amber-600" : "text-slate-700"}`}>
-                    {toFa(p.stock)}
-                  </span>
-                </td>
-                <td className="p-4 hidden sm:table-cell">
-                  <span className={`px-2 py-1 rounded-lg text-xs font-bold ${p.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                    {p.active ? "فعال" : "غیرفعال"}
-                  </span>
-                </td>
-                <td className="p-4">
-                  <div className="flex items-center gap-1 justify-end">
-                    <Link
-                      href={`/admin/products/${p.id}/edit`}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition"
-                      title="ویرایش"
-                    >
-                      <EditIcon className="w-4 h-4" />
-                    </Link>
-                    <DeleteButton id={p.id} action="product" name={p.name} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {products.length === 0 && (
-          <div className="text-center text-slate-400 text-sm py-12">محصولی یافت نشد</div>
-        )}
-      </div>
+      {rows.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+          محصولی با این فیلتر یافت نشد.
+        </div>
+      ) : (
+        <AdminProductsTable key={`${page}-${q}-${category}-${status}-${stock}-${sort}`} products={rows} />
+      )}
 
       {pages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-4">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={mkHref({ page: String(n) })}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold ${
-                n === page ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"
-              }`}
-            >
-              {toFa(n)}
+        <div className="flex items-center justify-center gap-2">
+          {page > 1 && (
+            <Link href={pageUrl(page - 1)} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold hover:bg-slate-50">
+              قبلی
             </Link>
-          ))}
+          )}
+          <span className="text-xs font-bold text-slate-500 px-2">
+            صفحه {toFa(page)} از {toFa(pages)}
+          </span>
+          {page < pages && (
+            <Link href={pageUrl(page + 1)} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold hover:bg-slate-50">
+              بعدی
+            </Link>
+          )}
         </div>
       )}
     </div>

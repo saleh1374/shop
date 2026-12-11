@@ -1,65 +1,127 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SearchIcon } from "@/components/icons";
+
+type CategoryOption = { id: string; name: string; parentName?: string | null };
 
 export default function ProductFilters({
-  q,
-  category,
-  status,
   categories,
+  q = "",
+  category = "",
+  status = "",
+  stock = "",
+  sort = "newest",
 }: {
+  categories: CategoryOption[];
   q?: string;
-  category: string;
-  status: string;
-  categories: { id: string; name: string }[];
+  category?: string;
+  status?: string;
+  stock?: string;
+  sort?: string;
 }) {
   const router = useRouter();
+  const [search, setSearch] = useState(q);
 
-  function navigate(extra: Record<string, string>) {
-    const p = new URLSearchParams();
-    if (q) p.set("q", q);
-    if (category) p.set("category", category);
-    if (status) p.set("status", status);
-    for (const [k, v] of Object.entries(extra)) p.set(k, v);
-    router.push(`/admin/products?${p.toString()}`);
-  }
+  const navigate = (next: { q?: string; category?: string; status?: string; stock?: string; sort?: string }) => {
+    const params = new URLSearchParams();
+    const qVal = (next.q !== undefined ? next.q : search).trim();
+    const catVal = next.category !== undefined ? next.category : category;
+    const stVal = next.status !== undefined ? next.status : status;
+    const skVal = next.stock !== undefined ? next.stock : stock;
+    const sortVal = next.sort !== undefined ? next.sort : sort;
+
+    if (qVal) params.set("q", qVal);
+    if (catVal) params.set("category", catVal);
+    if (stVal) params.set("status", stVal);
+    if (skVal) params.set("stock", skVal);
+    if (sortVal && sortVal !== "newest") params.set("sort", sortVal);
+
+    const qs = params.toString();
+    router.push(qs ? `/admin/products?${qs}` : "/admin/products");
+  };
+
+  const hasFilters = Boolean(q || category || status || stock || (sort && sort !== "newest"));
 
   return (
-    <form
-      className="flex gap-2 flex-wrap"
-      onSubmit={(e) => {
-        e.preventDefault();
-        navigate({});
-      }}
-    >
-      <input
-        name="q"
-        defaultValue={q}
-        placeholder="جستجوی محصول..."
-        className="h-10 rounded-xl border border-slate-200 px-3 text-sm w-40 sm:w-52"
-      />
-      <select
-        name="category"
-        defaultValue={category}
-        onChange={(e) => navigate({ category: e.target.value })}
-        className="h-10 rounded-xl border border-slate-200 px-3 text-sm bg-white"
+    <div className="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2.5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          navigate({ q: search });
+        }}
+        className="relative flex-1 min-w-[200px]"
       >
-        <option value="">همه دسته‌ها</option>
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="جستجوی نام، برند یا SKU..."
+          className="w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 text-xs"
+        />
+        <SearchIcon className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+      </form>
+
+      <select
+        value={category}
+        onChange={(e) => navigate({ category: e.target.value })}
+        className="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+      >
+        <option value="">همه دسته‌بندی‌ها</option>
         {categories.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
+          <option key={c.id} value={c.id}>
+            {c.parentName ? `${c.parentName} ← ${c.name}` : c.name}
+          </option>
         ))}
       </select>
+
       <select
-        name="status"
-        defaultValue={status}
+        value={status}
         onChange={(e) => navigate({ status: e.target.value })}
-        className="h-10 rounded-xl border border-slate-200 px-3 text-sm bg-white"
+        className="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white"
       >
         <option value="">همه وضعیت‌ها</option>
         <option value="active">فعال</option>
         <option value="inactive">غیرفعال</option>
+        <option value="featured">ویژه</option>
+        <option value="sale">تخفیف‌دار</option>
       </select>
-      <button className="h-10 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold">جستجو</button>
-    </form>
+
+      <select
+        value={stock}
+        onChange={(e) => navigate({ stock: e.target.value })}
+        className="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+      >
+        <option value="">همه موجودی‌ها</option>
+        <option value="in">موجود</option>
+        <option value="low">موجودی کم</option>
+        <option value="out">ناموجود</option>
+      </select>
+
+      <select
+        value={sort}
+        onChange={(e) => navigate({ sort: e.target.value })}
+        className="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white"
+      >
+        <option value="newest">جدیدترین</option>
+        <option value="price_asc">ارزان‌ترین</option>
+        <option value="price_desc">گران‌ترین</option>
+        <option value="stock_asc">کمترین موجودی</option>
+        <option value="views">پربازدیدترین</option>
+      </select>
+
+      {hasFilters && (
+        <button
+          type="button"
+          onClick={() => {
+            setSearch("");
+            router.push("/admin/products");
+          }}
+          className="h-10 px-3 rounded-xl border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50"
+        >
+          پاک کردن
+        </button>
+      )}
+    </div>
   );
 }

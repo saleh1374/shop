@@ -14,10 +14,10 @@ function getSecret() {
   return new TextEncoder().encode(secret);
 }
 
-export type SessionUser = { id: string; role: Role };
+export type SessionUser = { id: string; role: Role; tv: number };
 
-export async function createSession(userId: string, role: Role) {
-  const token = await new SignJWT({ id: userId, role })
+export async function createSession(userId: string, role: Role, tokenVersion = 0) {
+  const token = await new SignJWT({ id: userId, role, tv: tokenVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${TTL}s`)
@@ -44,39 +44,97 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   try {
     const { payload } = await jwtVerify(token, getSecret());
     if (!payload.id || typeof payload.id !== "string") return null;
-    return { id: payload.id, role: payload.role as Role };
+    const tv = typeof payload.tv === "number" ? payload.tv : 0;
+    return { id: payload.id, role: payload.role as Role, tv };
   } catch {
     return null;
   }
 });
 
-export async function requireUser() {
+export async function requireUser(nextPath = "/account") {
   const session = await getSession();
-  if (!session) redirect("/account/login?next=/account");
-  const exists = await db.user.findUnique({
+  if (!session) redirect(`/account/login?next=${encodeURIComponent(nextPath)}`);
+  const user = await db.user.findUnique({
     where: { id: session.id },
-    select: { id: true },
+    select: { id: true, role: true, isBanned: true, tokenVersion: true, name: true, email: true },
   });
-  if (!exists) redirect("/account/login?next=/account");
-  return session;
+  if (!user || user.tokenVersion !== session.tv) {
+    redirect(`/account/login?next=${encodeURIComponent(nextPath)}`);
+  }
+  if (user.isBanned) redirect("/account/login?error=account_banned");
+  return { id: user.id, role: user.role, name: user.name, email: user.email };
 }
 
 export async function requireAdmin() {
   const session = await getSession();
-  if (!session || session.role !== "ADMIN") redirect("/account/login?next=/admin");
-  const exists = await db.user.findUnique({
+  if (!session) redirect("/account/login?next=/admin");
+  const user = await db.user.findUnique({
     where: { id: session.id },
-    select: { id: true, role: true },
+    select: { id: true, role: true, isBanned: true, tokenVersion: true, name: true, email: true },
   });
-  if (!exists || exists.role !== "ADMIN") redirect("/account/login?next=/admin");
-  return session;
+  if (!user || user.isBanned || user.role !== "ADMIN" || user.tokenVersion !== session.tv) {
+    redirect("/account/login?next=/admin");
+  }
+  return { id: user.id, role: user.role, name: user.name, email: user.email };
 }
 
-export async function getCurrentUser() {
+export async function requireAdminApi() {
   const session = await getSession();
   if (!session) return null;
-  return db.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: session.id },
-    select: { id: true, name: true, email: true, phone: true, role: true, image: true },
+    select: { id: true, role: true, isBanned: true, tokenVersion: true, name: true, email: true },
   });
+  if (!user || user.isBanned || user.role !== "ADMIN" || user.tokenVersion !== session.tv) return null;
+  return user;
 }
+
+export async function requireUserApi() {
+  const session = await getSession();
+  if (!session) return null;
+  const user = await db.user.findUnique({
+    where: { id: session.id },
+    select: { id: true, role: true, isBanned: true, tokenVersion: true, name: true, email: true },
+  });
+  if (!user || user.isBanned || user.tokenVersion !== session.tv) return null;
+  return user;
+}
+
+export const getCurrentUser = cache(async () => {
+  const session = await getSession();
+  if (!session) return null;
+  const u = await db.user.findUnique({
+    where: { id: session.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      image: true,
+      isBanned: true,
+      tokenVersion: true,
+      googleId: true,
+      password: true,
+      emailNotifications: true,
+      orderNotifications: true,
+      promoNotifications: true,
+      createdAt: true,
+    },
+  });
+  if (!u || u.isBanned || u.tokenVersion !== session.tv) return null;
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    role: u.role,
+    image: u.image,
+    hasPassword: Boolean(u.password),
+    isGoogleUser: Boolean(u.googleId),
+    emailNotifications: u.emailNotifications,
+    orderNotifications: u.orderNotifications,
+    promoNotifications: u.promoNotifications,
+    createdAt: u.createdAt,
+  };
+});

@@ -1,99 +1,151 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getCart } from "@/lib/cart";
+import { getCart, cartItemPrice } from "@/lib/cart";
 import { getCurrentUser } from "@/lib/auth";
-import { toFa, toToman } from "@/lib/format";
 import { db } from "@/lib/db";
 import { applyDiscount } from "@/lib/discount";
 import { shippingFee } from "@/lib/shipping";
-import CheckoutForm from "@/components/checkout-form";
-import { CartIcon } from "@/components/icons";
+import { getSettings, setting } from "@/lib/settings";
+import CheckoutForm, { type SavedAddress } from "@/components/checkout-form";
+import { toFa } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function CheckoutPage() {
-  const { items, subtotal } = await getCart();
-  const user = await getCurrentUser();
+function stripLocationPrefix(fullAddress: string, province?: string | null, city?: string | null): string {
+  let clean = fullAddress.trim();
+  const prefixes = [
+    province && city ? `${province}، ${city}،` : "",
+    province && city ? `${province}, ${city},` : "",
+    province ? `${province}،` : "",
+    city ? `${city}،` : "",
+  ].filter(Boolean);
 
+  for (const pre of prefixes) {
+    if (clean.startsWith(pre)) {
+      clean = clean.slice(pre.length).trim();
+    }
+  }
+  return clean;
+}
+
+export default async function CheckoutPage() {
+  const [{ items, subtotal }, user, s] = await Promise.all([getCart(), getCurrentUser(), getSettings()]);
+  if (!user) redirect("/account/login?next=/checkout");
   if (items.length === 0) redirect("/cart");
 
   const store = await cookies();
   const couponCode = store.get("coupon_code")?.value ?? "";
   const coupon = couponCode ? await applyDiscount(couponCode, subtotal) : null;
   const initialDiscount = coupon?.ok ? coupon.amount : 0;
+  const initialDescription = coupon?.ok ? coupon.description : "";
   const ship = await shippingFee(subtotal);
+  const codEnabled = setting(s, "cod_enabled", "false") === "true";
 
-  const addresses = user
-    ? await db.address.findMany({
-        where: { userId: user.id },
-        orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-      })
-    : [];
+  // واکشی هم‌زمان آدرس‌های دفترچه آدرس + آدرس‌های استفاده‌شده در خریدهای قبلی مشتری
+  const [savedAddresses, previousOrders] = await Promise.all([
+    db.address.findMany({
+      where: { userId: user.id },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    }),
+    db.order.findMany({
+      where: { userId: user.id, address: { not: null } },
+      select: {
+        id: true,
+        orderNumber: true,
+        customerName: true,
+        customerPhone: true,
+        province: true,
+        city: true,
+        address: true,
+        postalCode: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
+  ]);
+
+  const normKey = (prov: string, city: string, addr: string) =>
+    `${prov}|${city}|${addr}`.replace(/\s+/g, " ").trim().toLowerCase();
+
+  const seen = new Set<string>();
+  const combinedAddresses: SavedAddress[] = [];
+
+  for (const a of savedAddresses) {
+    const key = normKey(a.province, a.city, a.address);
+    seen.add(key);
+    combinedAddresses.push({
+      id: a.id,
+      title: a.title,
+      receiverName: a.receiverName,
+      receiverPhone: a.receiverPhone,
+      province: a.province,
+      city: a.city,
+      address: a.address,
+      postalCode: a.postalCode,
+      isDefault: a.isDefault,
+      source: "saved",
+    });
+  }
+
+  for (const o of previousOrders) {
+    if (!o.address) continue;
+    const prov = o.province ?? "";
+    const city = o.city ?? "";
+    const street = stripLocationPrefix(o.address, prov, city);
+    if (!street) continue;
+    const key = normKey(prov, city, street);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combinedAddresses.push({
+      id: `order:${o.id}`,
+      title: `آدرس سفارش #${toFa(o.orderNumber)}`,
+      receiverName: o.customerName,
+      receiverPhone: o.customerPhone,
+      province: prov,
+      city,
+      address: street,
+      postalCode: o.postalCode,
+      isDefault: false,
+      source: "previous_order",
+    });
+  }
+
+  const summaryItems = items.map((item) => ({
+    id: item.id,
+    name: item.product.name,
+    slug: item.product.slug,
+    quantity: item.quantity,
+    price: cartItemPrice(item.product),
+  }));
+
+  const safeUserEmail = user.email.endsWith("@phone.local") ? "" : user.email;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-black text-slate-800 mb-6">تسویه حساب</h1>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <CheckoutForm
-            subtotal={subtotal}
-            user={user}
-            addresses={addresses}
-            initialCode={couponCode}
-            initialDiscount={initialDiscount}
-            shippingFee={ship.fee}
-            freeShipping={ship.free}
-            freeThreshold={ship.threshold}
-          />
+    <div className="t-container py-5 sm:py-8 space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="t-section-title t-ink">تسویه حساب و انتخاب آدرس</h1>
+        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-accent-soft text-center truncate">۱. سبد خرید ✓</span>
+          <span className="hidden sm:inline t-muted">←</span>
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-brand-bg text-center truncate">۲. آدرس و تسویه</span>
+          <span className="hidden sm:inline t-muted">←</span>
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-surface border t-border t-muted text-center truncate">۳. پرداخت</span>
         </div>
-
-        <aside className="hidden lg:block">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 lg:sticky lg:top-24">
-            <h2 className="font-black text-slate-800 mb-4 flex items-center gap-2">
-              <CartIcon className="w-5 h-5 text-indigo-600" /> اقلام سفارش
-            </h2>
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {items.map((item) => {
-                const price = item.product.salePrice && item.product.salePrice > 0
-                  ? item.product.salePrice
-                  : item.product.price;
-                return (
-                  <div key={item.id} className="flex items-center justify-between gap-2 text-sm">
-                    <Link
-                      href={`/products/${item.product.slug}`}
-                      className="text-slate-600 hover:text-indigo-600 line-clamp-1 font-bold"
-                    >
-                      {item.product.name}
-                    </Link>
-                    <span className="text-slate-400 text-xs shrink-0">
-                      {toFa(item.quantity)} × {toToman(price)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-4 pt-4 border-t border-dashed border-slate-200 text-sm">
-              <div className="flex justify-between mb-1.5 text-slate-600">
-                <span>جمع کالاها</span>
-                <span className="font-bold">{toToman(subtotal)}</span>
-              </div>
-              <div className="flex justify-between mb-1.5 text-slate-600">
-                <span>هزینه ارسال</span>
-                <span className={`font-bold ${ship.free ? "text-emerald-600" : ""}`}>
-                  {ship.free ? "رایگان" : toToman(ship.fee)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-black text-slate-800">قابل پرداخت</span>
-                <span className="font-black text-indigo-700">
-                  {toToman(subtotal - initialDiscount + ship.fee)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </aside>
       </div>
+
+      <CheckoutForm
+        subtotal={subtotal}
+        items={summaryItems}
+        user={{ name: user.name, email: safeUserEmail, phone: user.phone }}
+        addresses={combinedAddresses}
+        initialCode={couponCode}
+        initialDiscount={initialDiscount}
+        initialDescription={initialDescription}
+        shippingFee={ship.fee}
+        freeShipping={ship.free}
+        freeThreshold={ship.threshold}
+        codEnabled={codEnabled}
+      />
     </div>
   );
 }

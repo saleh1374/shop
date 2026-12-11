@@ -3,60 +3,62 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toggleWishlist } from "@/app/actions";
+import { useToast } from "@/components/toast-provider";
 import { HeartIcon } from "@/components/icons";
 
 export default function WishlistButton({
   productId,
-  isWishlisted,
-  variant = "card",
+  initialWished,
+  size = "md",
 }: {
   productId: string;
-  isWishlisted: boolean;
-  variant?: "card" | "page";
+  initialWished: boolean;
+  size?: "sm" | "md";
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [active, setActive] = useState(isWishlisted);
+  const { toast } = useToast();
+  const [wished, setWished] = useState(initialWished);
+  const [pending, start] = useTransition();
 
-  function handle(e?: React.MouseEvent) {
-    e?.preventDefault();
-    e?.stopPropagation();
-    startTransition(async () => {
+  const toggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const next = !wished;
+    setWished(next);
+    start(async () => {
       const res = await toggleWishlist(productId);
-      if (res.ok) {
-        setActive((a) => !a);
-        router.refresh();
+      if (res?.error) {
+        setWished(!next);
+        toast(res.error, "error");
+        if ("requireAuth" in res && res.requireAuth) {
+          router.push("/account/login");
+        }
+        return;
       }
+      toast(res.wished ? "به علاقه‌مندی‌ها اضافه شد" : "از علاقه‌مندی‌ها حذف شد", "info");
+      router.refresh();
     });
-  }
+  };
 
-  if (variant === "card") {
-    return (
-      <button
-        type="button"
-        onClick={handle}
-        disabled={pending}
-        aria-label="حذف از علاقه‌مندی‌ها"
-        className="w-9 h-9 rounded-full bg-white/90 backdrop-blur shadow-md flex items-center justify-center hover:scale-110 transition disabled:opacity-50"
-      >
-        <HeartIcon className={`w-5 h-5 ${active ? "text-rose-600 fill-rose-600" : "text-rose-500"}`} />
-      </button>
-    );
-  }
+  const cls =
+    size === "sm"
+      ? "w-9 h-9 rounded-full shadow-xs"
+      : "w-11 h-11 t-btn border t-border";
 
   return (
     <button
       type="button"
-      onClick={handle}
+      onClick={toggle}
       disabled={pending}
-      className={`flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl border-2 text-sm font-bold transition disabled:opacity-50 ${
-        active
-          ? "border-rose-200 bg-rose-50 text-rose-600"
-          : "border-slate-200 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+      aria-label={wished ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"}
+      title={wished ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"}
+      className={`${cls} flex items-center justify-center transition ${
+        wished
+          ? "bg-rose-50 text-rose-600 border-rose-200"
+          : "bg-white/95 text-slate-500 hover:text-rose-500 hover:bg-rose-50"
       }`}
     >
-      <HeartIcon className={`w-5 h-5 ${active ? "fill-rose-600 text-rose-600" : ""}`} />
-      {active ? "در علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"}
+      <HeartIcon className={`w-4 h-4 ${wished ? "fill-rose-500 text-rose-500" : ""}`} />
     </button>
   );
 }

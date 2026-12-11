@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 
 export type DiscountResult =
-  | { ok: true; amount: number; codeId: string; description: string }
+  | { ok: true; amount: number; codeId: string; code: string; description: string }
   | { ok: false; error: string };
 
 /** محاسبه تخفیف یک کد روی مبلغ سبد */
@@ -9,8 +9,9 @@ export async function applyDiscount(
   code: string,
   subtotal: number
 ): Promise<DiscountResult> {
-  if (!code.trim()) return { ok: true, amount: 0, codeId: "", description: "" };
-  const d = await db.discountCode.findUnique({ where: { code: code.trim() } });
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) return { ok: true, amount: 0, codeId: "", code: "", description: "" };
+  const d = await db.discountCode.findUnique({ where: { code: normalized } });
   if (!d || !d.active) return { ok: false, error: "کد تخفیف معتبر نیست" };
   if (d.expiresAt && d.expiresAt < new Date()) return { ok: false, error: "کد تخفیف منقضی شده است" };
   if (d.usageLimit !== null && d.usageLimit !== undefined && d.usedCount >= d.usageLimit)
@@ -29,6 +30,7 @@ export async function applyDiscount(
     ok: true,
     amount,
     codeId: d.id,
+    code: d.code,
     description: d.type === "PERCENT" ? `تخفیف ${d.value}٪` : `تخفیف ${d.value.toLocaleString("fa-IR")} تومانی`,
   };
 }

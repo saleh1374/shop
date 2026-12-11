@@ -1,8 +1,5 @@
-import { jwtVerify } from "jose";
-
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID!;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET!;
-const REDIRECT_URI = `${process.env.STORE_URL || "http://localhost:3000"}/api/auth/google/callback`;
+import crypto from "crypto";
+import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 
 export interface GoogleUserInfo {
   sub: string;
@@ -12,34 +9,93 @@ export interface GoogleUserInfo {
   email_verified: boolean;
 }
 
-export function getGoogleAuthUrl(state: string): string {
+export interface GoogleAuthConfig {
+  enabled: boolean;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+export async function getGoogleAuthConfig(requestOrigin?: string): Promise<GoogleAuthConfig> {
+  const s = await getSettings();
+  const dbEnabled = setting(s, "google_auth_enabled", "true") !== "false";
+  const clientId = setting(s, "google_client_id", "").trim() || (process.env.GOOGLE_CLIENT_ID ?? "").trim();
+  const clientSecret =
+    setting(s, "google_client_secret", "").trim() || (process.env.GOOGLE_CLIENT_SECRET ?? "").trim();
+
+  // اولویت با آدرس دامنه ثبت‌شده در تنظیمات؛ در محیط لوکال یا نبود تنظیم از origin درخواست استفاده می‌شود
+  const configuredBase = setting(s, "store_url", "").trim();
+  let baseUrl = configuredBase ? getSafeBaseUrl(s) : "";
+  if (!baseUrl && requestOrigin) {
+    try {
+      const parsed = new URL(requestOrigin);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        baseUrl = parsed.origin;
+      }
+    } catch {
+      baseUrl = "";
+    }
+  }
+  if (!baseUrl) baseUrl = getSafeBaseUrl(s);
+
+  return {
+    enabled: dbEnabled && Boolean(clientId && clientSecret),
+    clientId,
+    clientSecret,
+    redirectUri: `${baseUrl.replace(/\/+$/, "")}/api/auth/google/callback`,
+  };
+}
+
+export async function isGoogleAuthConfigured(requestOrigin?: string): Promise<boolean> {
+  const cfg = await getGoogleAuthConfig(requestOrigin);
+  return cfg.enabled;
+}
+
+export function generatePkcePair(): { verifier: string; challenge: string } {
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+export function getGoogleAuthUrl(cfg: GoogleAuthConfig, state: string, codeChallenge: string): string {
   const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
     response_type: "code",
     scope: "openid email profile",
-    access_type: "offline",
-    prompt: "consent",
+    prompt: "select_account",
     state,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
-export async function exchangeCodeForTokens(code: string): Promise<{
+export async function exchangeCodeForTokens(
+  cfg: GoogleAuthConfig,
+  code: string,
+  codeVerifier?: string
+): Promise<{
   access_token: string;
   id_token: string;
   expires_in: number;
 }> {
+  const body = new URLSearchParams({
+    code,
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    redirect_uri: cfg.redirectUri,
+    grant_type: "authorization_code",
+  });
+  if (codeVerifier) {
+    body.set("code_verifier", codeVerifier);
+  }
+
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code,
-      client_id: GOOGLE_CLIENT_ID,
-      client_secret: GOOGLE_CLIENT_SECRET,
-      redirect_uri: REDIRECT_URI,
-      grant_type: "authorization_code",
-    }),
+    body,
+    cache: "no-store",
   });
 
   if (!res.ok) {
@@ -50,26 +106,15 @@ export async function exchangeCodeForTokens(code: string): Promise<{
   return res.json();
 }
 
-export async function getGoogleUserInfo(
-  accessToken: string
-): Promise<GoogleUserInfo> {
-  const res = await fetch(
-    "https://www.googleapis.com/oauth2/v3/userinfo",
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+export async function getGoogleUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
 
   if (!res.ok) {
     throw new Error("Failed to fetch Google user info");
   }
 
   return res.json();
-}
-
-export async function verifyGoogleIdToken(idToken: string): Promise<GoogleUserInfo> {
-  const { payload } = await jwtVerify(
-    idToken,
-    new TextEncoder().encode(GOOGLE_CLIENT_SECRET),
-    { algorithms: ["RS256"], issuer: "https://accounts.google.com" }
-  );
-  return payload as unknown as GoogleUserInfo;
 }
