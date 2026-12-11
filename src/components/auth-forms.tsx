@@ -18,11 +18,23 @@ import {
   KeyIcon,
   PhoneIcon,
   MailIcon,
+  UserIcon,
   ShieldIcon,
   TruckIcon,
   SparklesIcon,
+  CheckIcon,
+  ArrowIcon,
 } from "@/components/icons";
-import { toFa } from "@/lib/format";
+import { toFa, toToman } from "@/lib/format";
+
+export type AuthShowcaseProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  discountPct: number;
+  image: string;
+};
 
 const OAUTH_ERRORS: Record<string, string> = {
   google_auth_failed: "ورود با گوگل ناموفق بود. لطفاً دوباره امتحان کنید.",
@@ -65,25 +77,32 @@ function GoogleButton({
   configured: boolean;
   onUnconfiguredClick: () => void;
 }) {
+  const cls =
+    "group relative flex items-center justify-between gap-3 w-full h-12 px-4 rounded-2xl border t-border t-surface hover:border-[var(--brand)] hover:shadow-md t-ink font-bold text-xs sm:text-sm transition-all duration-200";
+  const inner = (
+    <>
+      <span className="flex items-center gap-2.5 min-w-0">
+        <span className="w-8 h-8 rounded-xl t-surface-alt border t-border flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+          <GoogleIcon />
+        </span>
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="text-[10px] font-extrabold t-accent-soft t-brand-text px-2 py-0.5 rounded-lg shrink-0">
+        یک‌کلیکی
+      </span>
+    </>
+  );
+
   if (configured) {
     return (
-      <a
-        href={href}
-        className="flex items-center justify-center gap-2.5 w-full h-11 border t-border t-surface hover:border-[var(--brand)] hover:bg-[var(--surface-alt)] t-ink font-bold t-btn text-sm transition shadow-xs"
-      >
-        <GoogleIcon />
-        <span>{label}</span>
+      <a href={href} className={cls}>
+        {inner}
       </a>
     );
   }
   return (
-    <button
-      type="button"
-      onClick={onUnconfiguredClick}
-      className="flex items-center justify-center gap-2.5 w-full h-11 border t-border t-surface hover:border-[var(--brand)] hover:bg-[var(--surface-alt)] t-ink font-bold t-btn text-sm transition"
-    >
-      <GoogleIcon />
-      <span>{label}</span>
+    <button type="button" onClick={onUnconfiguredClick} className={cls}>
+      {inner}
     </button>
   );
 }
@@ -92,110 +111,212 @@ function AuthShell({
   storeName,
   storeTagline,
   logoUrl,
+  productCount = 0,
+  showcaseProducts = [],
   children,
 }: {
   storeName: string;
   storeTagline?: string;
   logoUrl?: string;
+  productCount?: number;
+  showcaseProducts?: AuthShowcaseProduct[];
   children: React.ReactNode;
 }) {
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-14">
-      <div className="t-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-lg">
-        {/* پنل برند در دسکتاپ */}
-        <div
-          className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 text-white relative overflow-hidden"
-          style={{
-            background:
-              "linear-gradient(155deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 72%, #0f172a) 100%)",
-          }}
-        >
-          <div className="pointer-events-none absolute -top-20 -left-20 w-56 h-56 rounded-full bg-white/15 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-16 w-64 h-64 rounded-full bg-black/20 blur-2xl" />
+  const topProducts = showcaseProducts.slice(0, 3);
 
-          <div className="relative space-y-5">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              {logoUrl ? (
-                <div className="w-11 h-11 rounded-2xl bg-white/95 p-1.5 flex items-center justify-center shadow-sm">
-                  <Image
-                    src={logoUrl}
-                    alt={storeName}
-                    width={36}
-                    height={36}
-                    className="w-full h-full object-contain"
-                  />
+  return (
+    <div className="relative overflow-hidden py-7 sm:py-12 px-4">
+      {/* پس‌زمینه اتمسفریک با هاله رنگ برند و بافت نقطه‌ای لطیف */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          backgroundImage:
+            "radial-gradient(color-mix(in srgb, var(--brand) 16%, transparent) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute -top-28 right-1/4 w-96 h-96 rounded-full opacity-20 blur-3xl"
+        style={{ background: "var(--brand)" }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-28 left-1/4 w-96 h-96 rounded-full opacity-15 blur-3xl"
+        style={{ backgroundColor: "var(--brand)" }}
+      />
+
+      <div className="relative max-w-5xl mx-auto">
+        <div className="t-surface border t-border rounded-[2rem] shadow-[0_24px_70px_-24px_rgba(15,23,42,0.25)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 p-2.5 sm:p-3 gap-3">
+          {/* پنل ویترین فروشگاهی (دسکتاپ: ستون راست) */}
+          <div
+            className="hidden lg:flex lg:col-span-6 rounded-[1.5rem] p-7 xl:p-8 text-white relative overflow-hidden flex-col justify-between"
+            style={{
+              backgroundColor: "var(--brand)",
+              backgroundImage:
+                "radial-gradient(circle at 18% 15%, rgba(255,255,255,0.22) 0%, transparent 45%), linear-gradient(145deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 58%, #090d16) 100%)",
+            }}
+          >
+            {/* حلقه‌های نوری دکوراتیو */}
+            <div className="pointer-events-none absolute -top-20 -left-20 w-72 h-72 rounded-full border border-white/15" />
+            <div className="pointer-events-none absolute -top-10 -left-10 w-52 h-52 rounded-full border border-white/10" />
+            <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-black/25 blur-3xl" />
+
+            {/* هدر برند */}
+            <div className="relative flex items-center justify-between gap-3">
+              <Link href="/" className="inline-flex items-center gap-3 group">
+                {logoUrl ? (
+                  <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-lg group-hover:scale-105 transition">
+                    <Image
+                      src={logoUrl}
+                      alt={storeName}
+                      width={40}
+                      height={40}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center font-black text-xl shadow-md">
+                    {storeName.charAt(0)}
+                  </div>
+                )}
+                <div>
+                  <div className="font-black text-xl tracking-tight leading-tight">{storeName}</div>
+                  {storeTagline && <div className="text-[11px] text-white/80 mt-0.5">{storeTagline}</div>}
                 </div>
-              ) : (
-                <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center font-black text-lg">
-                  {storeName.charAt(0)}
+              </Link>
+
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-bold">
+                <SparklesIcon className="w-3.5 h-3.5" />
+                خرید هوشمند
+              </span>
+            </div>
+
+            {/* تیتر ادیتوریال + ویترین محصولات واقعی فروشگاه */}
+            <div className="relative my-6 space-y-5">
+              <div className="space-y-2">
+                <h2 className="text-2xl xl:text-[1.7rem] font-black leading-snug">
+                  تجربه خریدی متفاوت، سریع و همیشه در دسترس
+                </h2>
+                <p className="text-xs text-white/80 leading-6 max-w-md">
+                  با یک بار عضویت ساده، سفارش‌هایت را لحظه‌ای پیگیری کن، آدرس‌هایت خودکار ذخیره می‌شوند و از تخفیف‌های ویژه زودتر باخبر شو.
+                </p>
+              </div>
+
+              {topProducts.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between text-[11px] text-white/75 font-bold px-1">
+                    <span>منتخب‌های محبوب {storeName}</span>
+                    <Link href="/products" className="text-white hover:underline">
+                      مشاهده فروشگاه ←
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {topProducts.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/products/${item.slug}`}
+                        className="group bg-white/12 hover:bg-white/18 backdrop-blur-md border border-white/20 rounded-2xl p-2 transition-all duration-300 hover:-translate-y-1 flex flex-col"
+                      >
+                        <div className="relative aspect-square rounded-xl overflow-hidden bg-white/90 mb-2">
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            fill
+                            sizes="130px"
+                            className="object-cover group-hover:scale-105 transition duration-500"
+                          />
+                          {item.discountPct > 0 && (
+                            <span className="absolute top-1.5 right-1.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                              {toFa(item.discountPct)}٪−
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-bold text-white line-clamp-1">{item.name}</div>
+                        <div className="text-[10px] font-extrabold text-white/85 mt-0.5 truncate">
+                          {toToman(item.price)}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               )}
-              <div>
-                <div className="font-black text-lg leading-tight">{storeName}</div>
-                {storeTagline && <div className="text-[11px] text-white/80 mt-0.5">{storeTagline}</div>}
-              </div>
-            </Link>
+            </div>
 
-            <div className="pt-4 space-y-2.5">
-              <h2 className="text-2xl font-black leading-snug">خرید سریع، ساده و مطمئن</h2>
-              <p className="text-xs text-white/85 leading-6">
-                تنها در چند ثانیه وارد حساب خود شوید؛ اطلاعات ارسال و آدرس را فقط یک بار هنگام ثبت سفارش وارد می‌کنید.
-              </p>
-            </div>
-          </div>
-
-          <div className="relative space-y-3 pt-8">
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/15">
-              <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <SparklesIcon className="w-4 h-4" />
-              </span>
-              <div className="text-xs">
-                <div className="font-bold">عضویت بدون دردسر</div>
-                <div className="text-white/75 text-[11px]">ورود با جیمیل، موبایل یا ایمیل</div>
+            {/* نوار آمار و ضمانت شیشه‌ای در پایین پنل */}
+            <div className="relative grid grid-cols-3 gap-2 bg-black/20 backdrop-blur-md border border-white/15 rounded-2xl p-3">
+              <div className="text-center border-l border-white/15 pl-2">
+                <div className="text-sm font-black flex items-center justify-center gap-1">
+                  <CheckIcon className="w-3.5 h-3.5 text-emerald-300" />
+                  {productCount > 0 ? `+${toFa(productCount)}` : "منتخب"}
+                </div>
+                <div className="text-[10px] text-white/75 mt-0.5">کالای فعال و اصیل</div>
               </div>
-            </div>
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/15">
-              <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <TruckIcon className="w-4 h-4" />
-              </span>
-              <div className="text-xs">
-                <div className="font-bold">پیگیری لحظه‌ای سفارش‌ها</div>
-                <div className="text-white/75 text-[11px]">ذخیره خودکار آدرس‌ها برای خرید بعدی</div>
+              <div className="text-center border-l border-white/15 pl-2">
+                <div className="text-sm font-black flex items-center justify-center gap-1">
+                  <TruckIcon className="w-3.5 h-3.5 text-sky-300" />
+                  سریع
+                </div>
+                <div className="text-[10px] text-white/75 mt-0.5">ارسال سراسری</div>
               </div>
-            </div>
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xs rounded-2xl p-3 border border-white/15">
-              <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <ShieldIcon className="w-4 h-4" />
-              </span>
-              <div className="text-xs">
-                <div className="font-bold">ضمانت اصالت و امنیت</div>
-                <div className="text-white/75 text-[11px]">۷ روز ضمانت بازگشت و پرداخت امن</div>
+              <div className="text-center">
+                <div className="text-sm font-black flex items-center justify-center gap-1">
+                  <ShieldIcon className="w-3.5 h-3.5 text-amber-300" />
+                  ۷ روز
+                </div>
+                <div className="text-[10px] text-white/75 mt-0.5">ضمانت بازگشت</div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* پنل فرم */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-9 t-surface flex flex-col justify-center">
-          {/* هدر برند جمع‌وجور در موبایل */}
-          <div className="flex lg:hidden items-center justify-center gap-2 mb-5">
-            {logoUrl ? (
-              <Image
-                src={logoUrl}
-                alt={storeName}
-                width={32}
-                height={32}
-                className="w-8 h-8 rounded-xl object-contain"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-xl t-brand-bg flex items-center justify-center font-black text-sm">
-                {storeName.charAt(0)}
-              </span>
-            )}
-            <span className="font-black text-base t-ink">{storeName}</span>
+          {/* پنل فرم + هدر تصویری جمع‌وجور برای موبایل */}
+          <div className="lg:col-span-6 flex flex-col justify-center">
+            {/* هدر شیک موبایل */}
+            <div
+              className="lg:hidden rounded-2xl p-4 mb-5 text-white relative overflow-hidden flex items-center justify-between gap-3"
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 68%, #090d16) 100%)",
+              }}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {logoUrl ? (
+                  <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
+                    <Image
+                      src={logoUrl}
+                      alt={storeName}
+                      width={32}
+                      height={32}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <span className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-black text-base shrink-0">
+                    {storeName.charAt(0)}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <div className="font-black text-sm truncate">{storeName}</div>
+                  <div className="text-[10px] text-white/80 truncate">
+                    {storeTagline || "خرید آنلاین با ضمانت اصالت"}
+                  </div>
+                </div>
+              </div>
+
+              {topProducts.length > 0 && (
+                <div className="flex items-center -space-x-2 space-x-reverse shrink-0">
+                  {topProducts.slice(0, 2).map((item) => (
+                    <div
+                      key={item.id}
+                      className="relative w-9 h-9 rounded-xl overflow-hidden border-2 border-white/80 bg-white shadow-sm"
+                    >
+                      <Image src={item.image} alt={item.name} fill sizes="36px" className="object-cover" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="px-3 sm:px-6 lg:px-7 py-2 sm:py-5">{children}</div>
           </div>
-
-          {children}
         </div>
       </div>
     </div>
@@ -212,6 +333,8 @@ export function UnifiedAuthCard({
   storeName = "فروشگاه",
   storeTagline = "",
   logoUrl = "",
+  productCount = 0,
+  showcaseProducts = [],
 }: {
   initialTab?: "login" | "register";
   nextPath: string;
@@ -222,6 +345,8 @@ export function UnifiedAuthCard({
   storeName?: string;
   storeTagline?: string;
   logoUrl?: string;
+  productCount?: number;
+  showcaseProducts?: AuthShowcaseProduct[];
 }) {
   const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
   const [method, setMethod] = useState<"phone" | "email">(
@@ -232,7 +357,7 @@ export function UnifiedAuthCard({
   const [showPass, setShowPass] = useState(false);
   const [pending, start] = useTransition();
 
-  // تمام ورودی‌ها به‌صورت Controlled نگهداری می‌شوند تا هیچ‌گاه خطای controlled/uncontrolled رخ ندهد
+  // تمام فیلدها به‌صورت Controlled نگهداری می‌شوند تا هیچ‌گاه خطای controlled/uncontrolled رخ ندهد
   const [phone, setPhone] = useState("");
   const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
   const [otpCode, setOtpCode] = useState("");
@@ -328,17 +453,22 @@ export function UnifiedAuthCard({
     );
   };
 
-  const inputCls =
-    "w-full h-11 px-3.5 t-btn border t-border t-surface t-ink text-sm focus:outline-none focus:border-[var(--brand)] transition";
+  const fieldWrapCls =
+    "relative flex items-center rounded-2xl border t-border t-surface-alt focus-within:bg-[var(--surface)] focus-within:border-[var(--brand)] focus-within:ring-4 focus-within:ring-[var(--brand)]/12 transition-all";
+  const fieldInputCls =
+    "w-full h-12 bg-transparent text-sm t-ink placeholder:opacity-55 focus:outline-none";
 
   return (
-    <AuthShell storeName={storeName} storeTagline={storeTagline} logoUrl={logoUrl}>
-      {/* عنوان و سوییچر ورود / ثبت‌نام */}
+    <AuthShell
+      storeName={storeName}
+      storeTagline={storeTagline}
+      logoUrl={logoUrl}
+      productCount={productCount}
+      showcaseProducts={showcaseProducts}
+    >
+      {/* سوییچر شناور ورود / ثبت‌نام */}
       <div className="mb-5">
-        <div
-          className="grid grid-cols-2 gap-1 p-1 t-surface-alt border t-border mb-5"
-          style={{ borderRadius: "var(--radius-btn)" }}
-        >
+        <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl t-surface-alt border t-border mb-5">
           <button
             type="button"
             onClick={() => {
@@ -346,8 +476,10 @@ export function UnifiedAuthCard({
               setError("");
               setInfoMsg("");
             }}
-            className={`py-2.5 text-xs sm:text-sm font-extrabold t-btn transition ${
-              authTab === "login" ? "t-brand-bg shadow-xs" : "t-muted hover:text-[var(--ink)]"
+            className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
+              authTab === "login"
+                ? "t-surface t-brand-text shadow-sm border t-border"
+                : "t-muted hover:text-[var(--ink)]"
             }`}
           >
             ورود به حساب
@@ -359,47 +491,49 @@ export function UnifiedAuthCard({
               setError("");
               setInfoMsg("");
             }}
-            className={`py-2.5 text-xs sm:text-sm font-extrabold t-btn transition ${
-              authTab === "register" ? "t-brand-bg shadow-xs" : "t-muted hover:text-[var(--ink)]"
+            className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
+              authTab === "register"
+                ? "t-surface t-brand-text shadow-sm border t-border"
+                : "t-muted hover:text-[var(--ink)]"
             }`}
           >
             ثبت‌نام سریع
           </button>
         </div>
 
-        <h1 className="text-xl sm:text-2xl font-black t-ink">
-          {authTab === "login" ? "خوش آمدید!" : "ساخت حساب در چند ثانیه"}
+        <h1 className="text-xl sm:text-2xl font-black t-ink tracking-tight">
+          {authTab === "login" ? "دوباره خوش آمدید 👋" : "در چند ثانیه عضو شوید ✨"}
         </h1>
-        <p className="text-xs sm:text-sm t-muted mt-1">
+        <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
           {authTab === "login"
-            ? "با جیمیل، شماره موبایل یا ایمیل وارد شوید."
-            : "فقط یک روش را انتخاب کنید؛ آدرس و جزئیات ارسال را موقع خرید تکمیل می‌کنید."}
+            ? "روش دلخواهتان را برای ورود سریع به حساب کاربری انتخاب کنید."
+            : "بدون فرم‌های طولانی! آدرس و اطلاعات ارسال را موقع اولین خرید وارد می‌کنید."}
         </p>
       </div>
 
-      {/* دکمه ورود/ثبت‌نام سریع با گوگل (جیمیل) */}
+      {/* دکمه گوگل (جیمیل) */}
       <div className="mb-4">
         <GoogleButton
           href={`/api/auth/google?redirect=${encodeURIComponent(nextPath)}`}
-          label={authTab === "login" ? "ورود یک‌کلیکی با گوگل (Gmail)" : "ثبت‌نام یک‌کلیکی با گوگل (Gmail)"}
+          label={authTab === "login" ? "ادامه با حساب گوگل (Gmail)" : "ثبت‌نام با حساب گوگل (Gmail)"}
           configured={googleEnabled}
           onUnconfiguredClick={handleUnconfiguredGoogle}
         />
       </div>
 
-      {/* جداکننده */}
-      <div className="relative my-4 text-center">
+      {/* جداکننده ظریف */}
+      <div className="relative my-5 text-center">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t t-border" />
         </div>
         <span className="relative t-surface px-3 text-[11px] font-bold t-muted">
-          {otpEnabled ? "یا با موبایل / ایمیل ادامه دهید" : "یا با ایمیل و رمز عبور"}
+          {otpEnabled ? "یا با موبایل / ایمیل" : "یا با ایمیل و رمز عبور"}
         </span>
       </div>
 
-      {/* انتخاب روش موبایل (OTP) یا ایمیل */}
+      {/* انتخابگر روش موبایل یا ایمیل */}
       {otpEnabled && (
-        <div className="flex items-center gap-2 mb-4">
+        <div className="grid grid-cols-2 gap-2 mb-4">
           <button
             type="button"
             onClick={() => {
@@ -407,10 +541,10 @@ export function UnifiedAuthCard({
               setError("");
               setInfoMsg("");
             }}
-            className={`flex-1 h-9 px-3 t-btn border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
               method === "phone"
-                ? "t-accent-soft t-brand-text border-[var(--brand)]"
-                : "t-surface t-border t-muted hover:text-[var(--ink)]"
+                ? "t-accent-soft t-brand-text border-[var(--brand)] shadow-xs"
+                : "t-surface t-border t-muted hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
             }`}
           >
             <PhoneIcon className="w-3.5 h-3.5" />
@@ -423,10 +557,10 @@ export function UnifiedAuthCard({
               setError("");
               setInfoMsg("");
             }}
-            className={`flex-1 h-9 px-3 t-btn border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
               method === "email"
-                ? "t-accent-soft t-brand-text border-[var(--brand)]"
-                : "t-surface t-border t-muted hover:text-[var(--ink)]"
+                ? "t-accent-soft t-brand-text border-[var(--brand)] shadow-xs"
+                : "t-surface t-border t-muted hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
             }`}
           >
             <MailIcon className="w-3.5 h-3.5" />
@@ -436,23 +570,23 @@ export function UnifiedAuthCard({
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/30 text-red-600 text-xs sm:text-sm font-bold t-btn p-3 mb-4">
+        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5 mb-4">
           {error}
         </div>
       )}
 
       {infoMsg && (
-        <div className="t-accent-soft border border-[var(--brand)]/30 t-ink text-xs leading-6 t-btn p-3 mb-4">
+        <div className="t-accent-soft border border-[var(--brand)]/25 t-ink text-xs leading-6 rounded-2xl p-3.5 mb-4">
           {infoMsg}
         </div>
       )}
 
-      {/* فرم ۱: ورود/ثبت‌نام یکپارچه با شماره موبایل و کد تایید */}
+      {/* فرم ۱: موبایل و کد یک‌بار مصرف */}
       {method === "phone" && otpEnabled ? (
         otpStep === "phone" ? (
           <form key="otp-phone-form" onSubmit={handleRequestOtp} className="space-y-4">
             {!otpReady && (
-              <div className="p-3 t-surface-alt border t-border t-btn text-xs t-muted leading-6">
+              <div className="p-3.5 t-surface-alt border t-border rounded-2xl text-xs t-muted leading-6">
                 سرویس پیامک هنوز در تنظیمات مدیریت فعال نشده است. می‌توانید فعلاً با{" "}
                 <button
                   type="button"
@@ -469,34 +603,40 @@ export function UnifiedAuthCard({
               <label htmlFor="auth-otp-phone" className="block text-xs font-bold t-ink mb-1.5">
                 شماره موبایل
               </label>
-              <input
-                id="auth-otp-phone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                required
-                dir="ltr"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="09121234567"
-                className={`${inputCls} text-left font-mono tracking-wide`}
-              />
+              <div className={fieldWrapCls}>
+                <span className="pr-3.5 pl-2 t-muted">
+                  <PhoneIcon className="w-4 h-4" />
+                </span>
+                <input
+                  id="auth-otp-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                  dir="ltr"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="09121234567"
+                  className={`${fieldInputCls} pl-3.5 text-left font-mono tracking-wider`}
+                />
+              </div>
               <p className="text-[11px] t-muted mt-1.5">
-                اگر حساب کاربری نداشته باشید، پس از تایید کد به‌صورت خودکار ساخته می‌شود.
+                اگر قبلاً عضو نشده‌اید، پس از تایید کد حسابتان خودکار ساخته می‌شود.
               </p>
             </div>
 
             <button
               type="submit"
               disabled={pending || !otpReady}
-              className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50 transition"
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
             >
-              {pending ? "در حال ارسال کد..." : "دریافت کد تایید پیامکی"}
+              <span>{pending ? "در حال ارسال کد..." : "دریافت کد تایید پیامکی"}</span>
+              <ArrowIcon className="w-4 h-4" />
             </button>
           </form>
         ) : (
           <form key="otp-verify-form" onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="flex items-center justify-between p-3 t-surface-alt border t-border t-btn text-xs">
+            <div className="flex items-center justify-between p-3.5 t-surface-alt border t-border rounded-2xl text-xs">
               <span className="t-muted">
                 کد ۶ رقمی به <strong className="t-ink font-mono" dir="ltr">{phone}</strong> ارسال شد
               </span>
@@ -509,12 +649,12 @@ export function UnifiedAuthCard({
                 }}
                 className="t-brand-text font-bold hover:underline shrink-0"
               >
-                ویرایش شماره
+                تغییر شماره
               </button>
             </div>
 
             {sandboxCode && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 flex items-center justify-between gap-2">
+              <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 flex items-center justify-between gap-2">
                 <span>کد آزمایشی (Sandbox):</span>
                 <button
                   type="button"
@@ -532,19 +672,21 @@ export function UnifiedAuthCard({
               <label htmlFor="auth-otp-code" className="block text-xs font-bold t-ink mb-1.5">
                 کد تایید ۶ رقمی
               </label>
-              <input
-                id="auth-otp-code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                required
-                dir="ltr"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                placeholder="• • • • • •"
-                className={`${inputCls} text-center font-mono text-lg tracking-[0.4em] font-black`}
-              />
+              <div className={fieldWrapCls}>
+                <input
+                  id="auth-otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  dir="ltr"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="• • • • • •"
+                  className={`${fieldInputCls} px-4 text-center font-mono text-lg tracking-[0.45em] font-black`}
+                />
+              </div>
             </div>
 
             {isNewUser && (
@@ -552,23 +694,29 @@ export function UnifiedAuthCard({
                 <label htmlFor="auth-otp-name" className="block text-xs font-bold t-ink mb-1.5">
                   نام شما <span className="t-muted font-normal">(اختیاری)</span>
                 </label>
-                <input
-                  id="auth-otp-name"
-                  type="text"
-                  value={newUserName}
-                  onChange={(e) => setNewUserName(e.target.value)}
-                  placeholder="مثلاً: محمد رضایی"
-                  className={inputCls}
-                />
+                <div className={fieldWrapCls}>
+                  <span className="pr-3.5 pl-2 t-muted">
+                    <UserIcon className="w-4 h-4" />
+                  </span>
+                  <input
+                    id="auth-otp-name"
+                    type="text"
+                    value={newUserName}
+                    onChange={(e) => setNewUserName(e.target.value)}
+                    placeholder="مثلاً: محمد رضایی"
+                    className={`${fieldInputCls} pl-3.5`}
+                  />
+                </div>
               </div>
             )}
 
             <button
               type="submit"
               disabled={pending}
-              className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50 transition"
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
             >
-              {pending ? "در حال بررسی..." : "تایید و ورود به حساب"}
+              <span>{pending ? "در حال بررسی..." : "تایید و ورود به حساب"}</span>
+              <ArrowIcon className="w-4 h-4" />
             </button>
 
             <div className="text-center text-xs t-muted pt-1">
@@ -588,24 +736,29 @@ export function UnifiedAuthCard({
           </form>
         )
       ) : authTab === "login" ? (
-        /* فرم ۲: ورود با ایمیل یا شماره موبایل و رمز عبور */
+        /* فرم ۲: ورود با ایمیل یا موبایل + رمز عبور */
         <form key="email-login-form" onSubmit={handleEmailLogin} className="space-y-4">
           <div>
             <label htmlFor="auth-login-id" className="block text-xs font-bold t-ink mb-1.5">
               ایمیل یا شماره موبایل
             </label>
-            <input
-              id="auth-login-id"
-              name="email"
-              type="text"
-              autoComplete="username"
-              required
-              dir="ltr"
-              value={loginIdentifier}
-              onChange={(e) => setLoginIdentifier(e.target.value)}
-              placeholder="name@gmail.com یا 09121234567"
-              className={`${inputCls} text-left`}
-            />
+            <div className={fieldWrapCls}>
+              <span className="pr-3.5 pl-2 t-muted">
+                <MailIcon className="w-4 h-4" />
+              </span>
+              <input
+                id="auth-login-id"
+                name="email"
+                type="text"
+                autoComplete="username"
+                required
+                dir="ltr"
+                value={loginIdentifier}
+                onChange={(e) => setLoginIdentifier(e.target.value)}
+                placeholder="name@gmail.com یا 09121234567"
+                className={`${fieldInputCls} pl-3.5 text-left`}
+              />
+            </div>
           </div>
 
           <div>
@@ -617,7 +770,10 @@ export function UnifiedAuthCard({
                 فراموشی رمز؟
               </Link>
             </div>
-            <div className="relative">
+            <div className={fieldWrapCls}>
+              <span className="pr-3.5 pl-2 t-muted">
+                <KeyIcon className="w-4 h-4" />
+              </span>
               <input
                 id="auth-login-pass"
                 name="password"
@@ -627,14 +783,14 @@ export function UnifiedAuthCard({
                 dir="ltr"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="رمز عبور حساب"
-                className={`${inputCls} pl-10 text-left`}
+                placeholder="••••••••"
+                className={`${fieldInputCls} pl-10 text-left`}
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 aria-label="نمایش رمز عبور"
-                className="absolute left-3 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)]"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
               >
                 {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
               </button>
@@ -644,37 +800,46 @@ export function UnifiedAuthCard({
           <button
             type="submit"
             disabled={pending}
-            className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50 transition"
+            className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
           >
-            {pending ? "در حال ورود..." : "ورود به حساب"}
+            <span>{pending ? "در حال ورود..." : "ورود به حساب کاربری"}</span>
+            <ArrowIcon className="w-4 h-4" />
           </button>
         </form>
       ) : (
-        /* فرم ۳: ثبت‌نام فوق‌ساده با ایمیل (بدون شماره موبایل اجباری و بدون تکرار رمز!) */
+        /* فرم ۳: ثبت‌نام سریع با ایمیل (فقط ایمیل + رمز + نام اختیاری) */
         <form key="email-register-form" onSubmit={handleEmailRegister} className="space-y-3.5">
           <div>
             <label htmlFor="auth-reg-email" className="block text-xs font-bold t-ink mb-1.5">
               ایمیل / جیمیل
             </label>
-            <input
-              id="auth-reg-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              dir="ltr"
-              value={regEmail}
-              onChange={(e) => setRegEmail(e.target.value)}
-              placeholder="name@gmail.com"
-              className={`${inputCls} text-left`}
-            />
+            <div className={fieldWrapCls}>
+              <span className="pr-3.5 pl-2 t-muted">
+                <MailIcon className="w-4 h-4" />
+              </span>
+              <input
+                id="auth-reg-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                dir="ltr"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                placeholder="name@gmail.com"
+                className={`${fieldInputCls} pl-3.5 text-left`}
+              />
+            </div>
           </div>
 
           <div>
             <label htmlFor="auth-reg-pass" className="block text-xs font-bold t-ink mb-1.5">
               رمز عبور <span className="t-muted font-normal">(حداقل ۶ کاراکتر)</span>
             </label>
-            <div className="relative">
+            <div className={fieldWrapCls}>
+              <span className="pr-3.5 pl-2 t-muted">
+                <KeyIcon className="w-4 h-4" />
+              </span>
               <input
                 id="auth-reg-pass"
                 name="password"
@@ -685,25 +850,25 @@ export function UnifiedAuthCard({
                 dir="ltr"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
-                placeholder="یک رمز عبور انتخاب کنید"
-                className={`${inputCls} pl-10 text-left`}
+                placeholder="یک رمز عبور دلخواه"
+                className={`${fieldInputCls} pl-10 text-left`}
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 aria-label="نمایش رمز عبور"
-                className="absolute left-3 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)]"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
               >
                 {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
               </button>
             </div>
             {strength > 0 && (
-              <div className="flex items-center gap-1.5 mt-2">
+              <div className="flex items-center gap-1.5 mt-2 px-1">
                 <div
-                  className={`h-1 flex-1 rounded-full ${
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
                     strength >= 1
                       ? strength === 1
-                        ? "bg-red-400"
+                        ? "bg-rose-400"
                         : strength === 2
                         ? "bg-amber-400"
                         : "bg-emerald-500"
@@ -711,14 +876,16 @@ export function UnifiedAuthCard({
                   }`}
                 />
                 <div
-                  className={`h-1 flex-1 rounded-full ${
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
                     strength >= 2 ? (strength === 2 ? "bg-amber-400" : "bg-emerald-500") : "t-surface-alt"
                   }`}
                 />
                 <div
-                  className={`h-1 flex-1 rounded-full ${strength >= 3 ? "bg-emerald-500" : "t-surface-alt"}`}
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
+                    strength >= 3 ? "bg-emerald-500" : "t-surface-alt"
+                  }`}
                 />
-                <span className="text-[11px] t-muted mr-1">
+                <span className="text-[11px] font-bold t-muted mr-1">
                   {strength === 1 ? "ضعیف" : strength === 2 ? "متوسط" : "قوی"}
                 </span>
               </div>
@@ -729,36 +896,42 @@ export function UnifiedAuthCard({
             <label htmlFor="auth-reg-name" className="block text-xs font-bold t-ink mb-1.5">
               نام و نام خانوادگی <span className="t-muted font-normal">(اختیاری)</span>
             </label>
-            <input
-              id="auth-reg-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              value={regName}
-              onChange={(e) => setRegName(e.target.value)}
-              placeholder="می‌توانید بعداً در پروفایل تکمیل کنید"
-              className={inputCls}
-            />
+            <div className={fieldWrapCls}>
+              <span className="pr-3.5 pl-2 t-muted">
+                <UserIcon className="w-4 h-4" />
+              </span>
+              <input
+                id="auth-reg-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+                placeholder="می‌توانید بعداً تکمیل کنید"
+                className={`${fieldInputCls} pl-3.5`}
+              />
+            </div>
           </div>
 
           <button
             type="submit"
             disabled={pending}
-            className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50 transition mt-1"
+            className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all mt-1"
           >
-            {pending ? "در حال ایجاد حساب..." : "ساخت حساب و ادامه"}
+            <span>{pending ? "در حال ساخت حساب..." : "ایجاد حساب و شروع خرید"}</span>
+            <ArrowIcon className="w-4 h-4" />
           </button>
 
           <p className="text-[11px] t-muted text-center leading-5 pt-1">
-            با ثبت‌نام،{" "}
+            با عضویت،{" "}
             <Link href="/terms" className="t-brand-text hover:underline font-semibold">
-              شرایط و قوانین
+              قوانین
             </Link>{" "}
             و{" "}
             <Link href="/privacy" className="t-brand-text hover:underline font-semibold">
               حریم خصوصی
             </Link>{" "}
-            را می‌پذیرید. شماره موبایل و آدرس را موقع خرید وارد خواهید کرد.
+            را می‌پذیرید. شماره و آدرس را هنگام خرید تکمیل می‌کنید.
           </p>
         </form>
       )}
@@ -775,6 +948,8 @@ export function LoginForm(props: {
   storeName?: string;
   storeTagline?: string;
   logoUrl?: string;
+  productCount?: number;
+  showcaseProducts?: AuthShowcaseProduct[];
 }) {
   return <UnifiedAuthCard initialTab="login" {...props} />;
 }
@@ -787,6 +962,8 @@ export function RegisterForm(props: {
   storeName?: string;
   storeTagline?: string;
   logoUrl?: string;
+  productCount?: number;
+  showcaseProducts?: AuthShowcaseProduct[];
 }) {
   return <UnifiedAuthCard initialTab="register" {...props} />;
 }
@@ -837,13 +1014,13 @@ export function ResetPasswordForm({ initialToken = "" }: { initialToken?: string
   };
 
   const inputCls =
-    "w-full h-11 px-3.5 t-btn border t-border t-surface t-ink text-sm text-left focus:outline-none focus:border-[var(--brand)]";
+    "w-full h-11 px-3.5 rounded-2xl border t-border t-surface-alt focus:bg-[var(--surface)] t-ink text-sm text-left focus:outline-none focus:border-[var(--brand)] transition";
 
   return (
     <div className="max-w-md mx-auto px-4 py-14">
-      <div className="t-card p-6 sm:p-8">
+      <div className="t-card p-6 sm:p-8 shadow-lg">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 t-btn t-accent-soft t-brand-text flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl t-accent-soft t-brand-text flex items-center justify-center mx-auto mb-3">
             <KeyIcon className="w-6 h-6" />
           </div>
           <h1 className="t-section-title t-ink">بازیابی رمز عبور</h1>
@@ -853,12 +1030,12 @@ export function ResetPasswordForm({ initialToken = "" }: { initialToken?: string
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-600 text-xs sm:text-sm font-bold t-btn p-3.5 mb-5">
+          <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5 mb-5">
             {error}
           </div>
         )}
         {success && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs sm:text-sm font-bold t-btn p-3.5 mb-5">
+          <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs sm:text-sm font-bold rounded-2xl p-3.5 mb-5">
             {success}
           </div>
         )}
@@ -880,7 +1057,7 @@ export function ResetPasswordForm({ initialToken = "" }: { initialToken?: string
             <button
               type="submit"
               disabled={pending}
-              className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50"
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold disabled:opacity-50"
             >
               {pending ? "در حال ارسال..." : "ارسال کد بازیابی"}
             </button>
@@ -935,7 +1112,7 @@ export function ResetPasswordForm({ initialToken = "" }: { initialToken?: string
             <button
               type="submit"
               disabled={pending}
-              className="w-full h-11 t-btn t-cta-primary text-sm font-extrabold disabled:opacity-50"
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold disabled:opacity-50"
             >
               {pending ? "در حال تغییر رمز..." : "ثبت رمز جدید"}
             </button>
