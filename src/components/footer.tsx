@@ -34,11 +34,11 @@ export default async function Footer() {
 
   return (
     <footer
-      className="mt-20 pb-24 md:pb-0 border-t border-white/10"
+      className="mt-12 sm:mt-20 pb-24 md:pb-0 border-t border-white/10"
       style={{ backgroundColor: "var(--footer-bg)", color: "var(--footer-ink)" }}
     >
-      <div className="t-container py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
-        <div>
+      <div className="t-container py-8 sm:py-14 grid grid-cols-2 lg:grid-cols-5 gap-6 sm:gap-10">
+        <div className="col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2.5 mb-3">
             {storeLogo ? (
               <div className="relative w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0">
@@ -93,8 +93,8 @@ export default async function Footer() {
           </ul>
         </div>
 
-        <div>
-          <h3 className="font-bold text-white text-sm mb-4">اطلاعات تماس</h3>
+        <div className="col-span-2 sm:col-span-1">
+          <h3 className="font-bold text-white text-sm mb-3 sm:mb-4">اطلاعات تماس</h3>
           <ul className="space-y-2.5 text-xs opacity-80">
             {phone && (
               <li>
@@ -130,8 +130,8 @@ export default async function Footer() {
           </ul>
         </div>
 
-        <div>
-          <h3 className="font-bold text-white text-sm mb-4">نماد اعتماد</h3>
+        <div className="col-span-2 sm:col-span-1">
+          <h3 className="font-bold text-white text-sm mb-3 sm:mb-4">نماد اعتماد</h3>
           {enamadHref ? (
             <div className="bg-white rounded-xl p-3 w-28 h-28 flex items-center justify-center text-xs text-center">
               <a

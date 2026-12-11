@@ -121,15 +121,15 @@ export default async function CheckoutPage() {
   const safeUserEmail = user.email.endsWith("@phone.local") ? "" : user.email;
 
   return (
-    <div className="t-container py-8 space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div className="t-container py-5 sm:py-8 space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="t-section-title t-ink">تسویه حساب و انتخاب آدرس</h1>
-        <div className="flex items-center gap-2 text-xs font-bold">
-          <span className="px-3 py-1.5 t-btn t-accent-soft">۱. سبد خرید ✓</span>
-          <span className="t-muted">←</span>
-          <span className="px-3 py-1.5 t-btn t-brand-bg">۲. آدرس و تسویه</span>
-          <span className="t-muted">←</span>
-          <span className="px-3 py-1.5 t-btn t-surface border t-border t-muted">۳. پرداخت</span>
+        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-accent-soft text-center truncate">۱. سبد خرید ✓</span>
+          <span className="hidden sm:inline t-muted">←</span>
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-brand-bg text-center truncate">۲. آدرس و تسویه</span>
+          <span className="hidden sm:inline t-muted">←</span>
+          <span className="px-2 sm:px-3 py-1.5 t-btn t-surface border t-border t-muted text-center truncate">۳. پرداخت</span>
         </div>
       </div>
 

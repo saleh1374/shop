@@ -384,6 +384,96 @@ export async function logoutUser() {
   redirect("/");
 }
 
+// ---------------- تشخیص هوشمند ورود/ثبت‌نام (مدل یک‌کادری مثل بانی‌مد) ----------------
+
+export type AuthIdentifyResult =
+  | { error: string; cooldownSeconds?: number }
+  | {
+      flow: "phone_otp";
+      identifier: string;
+      isNewUser: boolean;
+      cooldownSeconds: number;
+      sandboxCode?: string;
+      hasPassword: boolean;
+    }
+  | { flow: "phone_password"; identifier: string }
+  | { flow: "email_login"; identifier: string }
+  | { flow: "email_register"; identifier: string }
+  | { flow: "google_only"; identifier: string };
+
+export async function identifyAuthUser(rawInput: string): Promise<AuthIdentifyResult> {
+  const trimmed = (rawInput ?? "").trim();
+  if (!trimmed) {
+    return { error: "لطفاً شماره موبایل یا ایمیل خود را وارد کنید" };
+  }
+
+  const normalizedPhone = normalizeIranPhone(trimmed);
+  const isPhone = isValidIranPhone(normalizedPhone);
+
+  if (!checkRateLimit("auth_identify", isPhone ? normalizedPhone : trimmed.toLowerCase(), 15, 60_000)) {
+    return { error: "تعداد درخواست‌ها زیاد است. لطفاً یک دقیقه صبر کنید." };
+  }
+
+  if (isPhone) {
+    const existing = await db.user.findFirst({
+      where: { phone: normalizedPhone },
+      select: { id: true, password: true, isBanned: true },
+    });
+    if (existing?.isBanned) {
+      return { error: "حساب کاربری مرتبط با این شماره مسدود شده است. با پشتیبانی تماس بگیرید." };
+    }
+
+    const s = await getSettings();
+    const smsCfg = resolveSmsConfig(s);
+
+    if (smsCfg.otpEnabled && smsCfg.ready) {
+      const otpRes = await requestPhoneOtp(normalizedPhone);
+      if (otpRes.error) {
+        return { error: otpRes.error, cooldownSeconds: otpRes.cooldownSeconds };
+      }
+      return {
+        flow: "phone_otp",
+        identifier: normalizedPhone,
+        isNewUser: Boolean(otpRes.isNewUser),
+        cooldownSeconds: otpRes.cooldownSeconds ?? 60,
+        ...(otpRes.sandboxCode ? { sandboxCode: otpRes.sandboxCode } : {}),
+        hasPassword: Boolean(existing?.password),
+      };
+    }
+
+    if (existing?.password) {
+      return { flow: "phone_password", identifier: normalizedPhone };
+    }
+
+    return {
+      error: "سرویس پیامک هنوز فعال نشده است. لطفاً ایمیل / جیمیل خود را وارد کنید یا با گوگل وارد شوید.",
+    };
+  }
+
+  // بررسی ایمیل / جیمیل
+  const cleanEmail = trimmed.toLowerCase();
+  const emailCheck = z.string().email().safeParse(cleanEmail);
+  if (!emailCheck.success) {
+    return { error: "شماره موبایل (مثال: 09121234567) یا ایمیل معتبر وارد کنید" };
+  }
+
+  const existing = await db.user.findUnique({
+    where: { email: cleanEmail },
+    select: { id: true, password: true, googleId: true, isBanned: true },
+  });
+
+  if (existing?.isBanned) {
+    return { error: "حساب کاربری شما مسدود شده است. با پشتیبانی تماس بگیرید." };
+  }
+  if (existing && !existing.password && existing.googleId) {
+    return { flow: "google_only", identifier: cleanEmail };
+  }
+  if (existing) {
+    return { flow: "email_login", identifier: cleanEmail };
+  }
+  return { flow: "email_register", identifier: cleanEmail };
+}
+
 // ---------------- ورود و ثبت‌نام با موبایل و رمز یک‌بار مصرف (OTP) ----------------
 
 const OTP_TTL_MS = 3 * 60_000; // ۳ دقیقه اعتبار

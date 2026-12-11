@@ -76,10 +76,10 @@ export default async function AccountDashboardPage() {
   const totalSpent = paidSum._sum.total ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* بنر خوش‌آمدگویی هماهنگ با رنگ برند فروشگاه */}
       <div
-        className="p-6 flex flex-wrap items-center justify-between gap-4 border"
+        className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4 border"
         style={{
           backgroundColor: "var(--brand)",
           color: "var(--brand-fg)",
@@ -93,17 +93,17 @@ export default async function AccountDashboardPage() {
             عضویت از {user?.createdAt ? formatDate(user.createdAt) : "امروز"} — سفارش‌ها، آدرس‌ها و تیکت‌های شما در یک نگاه
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <Link
             href="/products"
-            className="t-btn font-bold text-xs px-4 py-2.5 transition hover:opacity-90"
+            className="flex-1 sm:flex-none text-center t-btn font-bold text-xs px-3.5 py-2 transition hover:opacity-90"
             style={{ backgroundColor: "var(--brand-fg)", color: "var(--brand)" }}
           >
             ادامه خرید
           </Link>
           <Link
             href="/account/tickets"
-            className="t-btn font-bold text-xs px-4 py-2.5 border transition hover:opacity-85"
+            className="flex-1 sm:flex-none text-center t-btn font-bold text-xs px-3.5 py-2 border transition hover:opacity-85"
             style={{ borderColor: "color-mix(in srgb, var(--brand-fg) 35%, transparent)" }}
           >
             ثبت تیکت پشتیبانی
@@ -158,37 +158,37 @@ export default async function AccountDashboardPage() {
       )}
 
       {/* کارت‌های آمار کلیک‌پذیر */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <Link href="/account/orders" className="t-card p-4 hover:border-[var(--brand)] transition">
-          <div className="w-9 h-9 t-btn t-accent-soft flex items-center justify-center mb-3">
-            <BoxIcon className="w-5 h-5" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <Link href="/account/orders" className="t-card p-3.5 sm:p-4 hover:border-[var(--brand)] transition">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 t-btn t-accent-soft flex items-center justify-center mb-2.5">
+            <BoxIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="text-xs t-muted">کل سفارش‌ها</div>
-          <div className="text-xl font-black t-ink mt-0.5">{toFa(totalOrders)}</div>
+          <div className="text-lg sm:text-xl font-black t-ink mt-0.5">{toFa(totalOrders)}</div>
         </Link>
 
-        <Link href="/account/orders?status=DELIVERED" className="t-card p-4 hover:border-[var(--brand)] transition">
-          <div className="w-9 h-9 t-btn bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-3">
-            <MoneyIcon className="w-5 h-5" />
+        <Link href="/account/orders?status=DELIVERED" className="t-card p-3.5 sm:p-4 hover:border-[var(--brand)] transition">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 t-btn bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2.5">
+            <MoneyIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="text-xs t-muted">مجموع خریدهای موفق</div>
-          <div className="text-base sm:text-lg font-black t-ink mt-0.5 truncate">{toToman(totalSpent)}</div>
+          <div className="text-sm sm:text-lg font-black t-ink mt-0.5 truncate">{toToman(totalSpent)}</div>
         </Link>
 
-        <Link href="/account/wishlist" className="t-card p-4 hover:border-[var(--brand)] transition">
-          <div className="w-9 h-9 t-btn bg-rose-500/10 text-rose-600 flex items-center justify-center mb-3">
-            <HeartIcon className="w-5 h-5" />
+        <Link href="/account/wishlist" className="t-card p-3.5 sm:p-4 hover:border-[var(--brand)] transition">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 t-btn bg-rose-500/10 text-rose-600 flex items-center justify-center mb-2.5">
+            <HeartIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="text-xs t-muted">علاقه‌مندی‌ها</div>
-          <div className="text-xl font-black t-ink mt-0.5">{toFa(wishlistCount)}</div>
+          <div className="text-lg sm:text-xl font-black t-ink mt-0.5">{toFa(wishlistCount)}</div>
         </Link>
 
-        <Link href="/account/tickets" className="t-card p-4 hover:border-[var(--brand)] transition">
-          <div className="w-9 h-9 t-btn bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-            <TicketIcon className="w-5 h-5" />
+        <Link href="/account/tickets" className="t-card p-3.5 sm:p-4 hover:border-[var(--brand)] transition">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 t-btn bg-amber-500/10 text-amber-600 flex items-center justify-center mb-2.5">
+            <TicketIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="text-xs t-muted">تیکت‌های فعال</div>
-          <div className="text-xl font-black t-ink mt-0.5">{toFa(openTickets)}</div>
+          <div className="text-lg sm:text-xl font-black t-ink mt-0.5">{toFa(openTickets)}</div>
         </Link>
       </div>
 

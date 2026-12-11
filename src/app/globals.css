@@ -551,3 +551,43 @@ textarea:focus {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* بهینه‌سازی اختصاصی اندازه فونت، حاشیه‌ها و دکمه‌ها در نسخه موبایل فروشگاه (بدون تغییر در دسکتاپ یا پنل مدیریت) */
+@media (max-width: 639px) {
+  html:has([data-storefront-shell="true"]) {
+    font-size: 14.25px;
+  }
+
+  [data-storefront-shell="true"] {
+    overflow-x: clip;
+  }
+
+  [data-storefront-shell="true"] .t-container {
+    padding-inline: 0.75rem;
+  }
+
+  [data-storefront-shell="true"] .t-section {
+    padding-block: 18px;
+  }
+
+  [data-storefront-shell="true"] .t-hero-title {
+    font-size: clamp(19px, 5.2vw, 24px);
+    line-height: 1.32;
+  }
+
+  [data-storefront-shell="true"] .t-section-title {
+    font-size: clamp(15.5px, 4vw, 19px);
+    line-height: 1.35;
+  }
+
+  [data-storefront-shell="true"] .t-cta-btn {
+    min-height: 40px;
+    padding: 9px 15px;
+    font-size: 13px;
+  }
+
+  [data-storefront-shell="true"] .t-card-quick-btn-inline {
+    width: 34px;
+    height: 34px;
+  }
+}

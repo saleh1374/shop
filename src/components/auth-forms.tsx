@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  identifyAuthUser,
   loginUser,
   registerUser,
   resetPasswordRequest,
@@ -24,8 +25,9 @@ import {
   SparklesIcon,
   CheckIcon,
   ArrowIcon,
+  ChevronIcon,
 } from "@/components/icons";
-import { toFa, toToman } from "@/lib/format";
+import { toEnDigits, toFa, toToman } from "@/lib/format";
 
 export type AuthShowcaseProduct = {
   id: string;
@@ -107,6 +109,91 @@ function GoogleButton({
   );
 }
 
+function OtpBoxes({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+}) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
+
+  const handleDigitChange = (idx: number, raw: string) => {
+    const clean = toEnDigits(raw).replace(/\D/g, "");
+    if (!clean) {
+      const next = digits.slice();
+      next[idx] = "";
+      onChange(next.join(""));
+      return;
+    }
+    if (clean.length > 1) {
+      const pasted = clean.slice(0, 6);
+      onChange(pasted);
+      const focusIdx = Math.min(5, pasted.length);
+      refs.current[focusIdx]?.focus();
+      return;
+    }
+    const next = digits.slice();
+    next[idx] = clean;
+    onChange(next.join(""));
+    if (idx < 5) refs.current[idx + 1]?.focus();
+  };
+
+  const handleKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !digits[idx] && idx > 0) {
+      refs.current[idx - 1]?.focus();
+    }
+    if (e.key === "ArrowLeft" && idx > 0) {
+      e.preventDefault();
+      refs.current[idx - 1]?.focus();
+    }
+    if (e.key === "ArrowRight" && idx < 5) {
+      e.preventDefault();
+      refs.current[idx + 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = toEnDigits(e.clipboardData.getData("text")).replace(/\D/g, "").slice(0, 6);
+    if (text) {
+      e.preventDefault();
+      onChange(text);
+      refs.current[Math.min(5, text.length)]?.focus();
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-6 gap-2 sm:gap-2.5" dir="ltr">
+      {digits.map((d, idx) => (
+        <input
+          key={idx}
+          ref={(el) => {
+            refs.current[idx] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={idx === 0 ? "one-time-code" : "off"}
+          maxLength={6}
+          disabled={disabled}
+          aria-label={`رقم ${toFa(idx + 1)} کد تایید`}
+          value={d}
+          onChange={(e) => handleDigitChange(idx, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(idx, e)}
+          onPaste={handlePaste}
+          className={`h-12 sm:h-13 w-full text-center font-mono text-lg sm:text-xl font-black rounded-2xl border transition-all focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15 ${
+            d
+              ? "t-surface border-[var(--brand)] t-brand-text shadow-xs"
+              : "t-surface-alt t-border t-ink focus:bg-[var(--surface)] focus:border-[var(--brand)]"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
 function AuthShell({
   storeName,
   storeTagline,
@@ -137,7 +224,7 @@ function AuthShell({
       />
       <div
         className="pointer-events-none absolute -top-28 right-1/4 w-96 h-96 rounded-full opacity-20 blur-3xl"
-        style={{ background: "var(--brand)" }}
+        style={{ backgroundColor: "var(--brand)" }}
       />
       <div
         className="pointer-events-none absolute -bottom-28 left-1/4 w-96 h-96 rounded-full opacity-15 blur-3xl"
@@ -155,7 +242,6 @@ function AuthShell({
                 "radial-gradient(circle at 18% 15%, rgba(255,255,255,0.22) 0%, transparent 45%), linear-gradient(145deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 58%, #090d16) 100%)",
             }}
           >
-            {/* حلقه‌های نوری دکوراتیو */}
             <div className="pointer-events-none absolute -top-20 -left-20 w-72 h-72 rounded-full border border-white/15" />
             <div className="pointer-events-none absolute -top-10 -left-10 w-52 h-52 rounded-full border border-white/10" />
             <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-black/25 blur-3xl" />
@@ -197,7 +283,7 @@ function AuthShell({
                   تجربه خریدی متفاوت، سریع و همیشه در دسترس
                 </h2>
                 <p className="text-xs text-white/80 leading-6 max-w-md">
-                  با یک بار عضویت ساده، سفارش‌هایت را لحظه‌ای پیگیری کن، آدرس‌هایت خودکار ذخیره می‌شوند و از تخفیف‌های ویژه زودتر باخبر شو.
+                  با یک بار ورود ساده، سفارش‌هایت را لحظه‌ای پیگیری کن، آدرس‌هایت خودکار ذخیره می‌شوند و از تخفیف‌های ویژه زودتر باخبر شو.
                 </p>
               </div>
 
@@ -269,12 +355,12 @@ function AuthShell({
 
           {/* پنل فرم + هدر تصویری جمع‌وجور برای موبایل */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            {/* هدر شیک موبایل */}
             <div
               className="lg:hidden rounded-2xl p-4 mb-5 text-white relative overflow-hidden flex items-center justify-between gap-3"
               style={{
-                background:
-                  "linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 68%, #090d16) 100%)",
+                backgroundColor: "var(--brand)",
+                backgroundImage:
+                  "linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 60%, #090d16) 100%)",
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -323,8 +409,15 @@ function AuthShell({
   );
 }
 
+type AuthStep =
+  | "identify"
+  | "phone_otp"
+  | "phone_password"
+  | "email_login"
+  | "email_register"
+  | "google_only";
+
 export function UnifiedAuthCard({
-  initialTab = "login",
   nextPath,
   initialError,
   googleEnabled,
@@ -348,30 +441,19 @@ export function UnifiedAuthCard({
   productCount?: number;
   showcaseProducts?: AuthShowcaseProduct[];
 }) {
-  const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
-  const [method, setMethod] = useState<"phone" | "email">(
-    initialTab === "login" && otpEnabled && otpReady ? "phone" : "email"
-  );
-  const [error, setError] = useState(initialError ? OAUTH_ERRORS[initialError] ?? initialError : "");
-  const [infoMsg, setInfoMsg] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const [pending, start] = useTransition();
-
-  // تمام فیلدها به‌صورت Controlled نگهداری می‌شوند تا هیچ‌گاه خطای controlled/uncontrolled رخ ندهد
-  const [phone, setPhone] = useState("");
-  const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
+  const [step, setStep] = useState<AuthStep>("identify");
+  const [identifier, setIdentifier] = useState("");
+  const [resolvedId, setResolvedId] = useState("");
+  const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
-  const [newUserName, setNewUserName] = useState("");
-  const [isNewUser, setIsNewUser] = useState(false);
+  const [isNewOtpUser, setIsNewOtpUser] = useState(false);
+  const [hasPhonePassword, setHasPhonePassword] = useState(false);
   const [sandboxCode, setSandboxCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
-
-  const [loginIdentifier, setLoginIdentifier] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-
-  const [regName, setRegName] = useState("");
-  const [regEmail, setRegEmail] = useState("");
-  const [regPassword, setRegPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [error, setError] = useState(initialError ? OAUTH_ERRORS[initialError] ?? initialError : "");
+  const [infoMsg, setInfoMsg] = useState("");
+  const [pending, start] = useTransition();
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -380,21 +462,82 @@ export function UnifiedAuthCard({
   }, [cooldown]);
 
   const strength =
-    regPassword.length === 0
+    password.length === 0
       ? 0
-      : regPassword.length < 6
+      : password.length < 6
       ? 1
-      : /[A-Z]/.test(regPassword) && /[0-9]/.test(regPassword) && regPassword.length >= 8
+      : /[A-Z]/.test(password) && /[0-9]/.test(password) && password.length >= 8
       ? 3
       : 2;
 
-  const handleEmailLogin = (e: React.FormEvent<HTMLFormElement>) => {
+  const isTypingPhone = /^[\d۰-۹٠-٩+\s-]+$/.test(identifier.trim()) && identifier.trim().length >= 2;
+  const isTypingEmail = identifier.includes("@");
+
+  const resetToIdentify = () => {
+    setStep("identify");
+    setPassword("");
+    setOtpCode("");
+    setSandboxCode("");
+    setError("");
+    setInfoMsg("");
+  };
+
+  const handleIdentify = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setInfoMsg("");
+    start(async () => {
+      const res = await identifyAuthUser(identifier);
+      if ("error" in res) {
+        setError(res.error);
+        if (res.cooldownSeconds) setCooldown(res.cooldownSeconds);
+        return;
+      }
+      setResolvedId(res.identifier);
+      setPassword("");
+      setOtpCode("");
+      if (res.flow === "phone_otp") {
+        setIsNewOtpUser(res.isNewUser);
+        setHasPhonePassword(res.hasPassword);
+        setSandboxCode(res.sandboxCode ?? "");
+        setCooldown(res.cooldownSeconds);
+        setStep("phone_otp");
+      } else {
+        setStep(res.flow);
+      }
+    });
+  };
+
+  const handleVerifyOtp = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+    start(async () => {
+      const res = await verifyPhoneOtp(resolvedId, otpCode, nextPath, "");
+      if (res?.error) setError(res.error);
+    });
+  };
+
+  const handleResendOtp = () => {
+    setError("");
+    setSandboxCode("");
+    start(async () => {
+      const res = await requestPhoneOtp(resolvedId);
+      if (res?.error) {
+        setError(res.error);
+        if (res.cooldownSeconds) setCooldown(res.cooldownSeconds);
+        return;
+      }
+      setSandboxCode(res.sandboxCode ?? "");
+      setCooldown(res.cooldownSeconds ?? 60);
+    });
+  };
+
+  const handlePasswordLogin = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
     const fd = new FormData();
-    fd.set("email", loginIdentifier);
-    fd.set("password", loginPassword);
+    fd.set("email", resolvedId);
+    fd.set("password", password);
     fd.set("next", nextPath);
     start(async () => {
       const res = await loginUser(fd);
@@ -405,11 +548,9 @@ export function UnifiedAuthCard({
   const handleEmailRegister = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
-    setInfoMsg("");
     const fd = new FormData();
-    fd.set("name", regName);
-    fd.set("email", regEmail);
-    fd.set("password", regPassword);
+    fd.set("email", resolvedId);
+    fd.set("password", password);
     fd.set("next", nextPath);
     start(async () => {
       const res = await registerUser(fd);
@@ -417,39 +558,10 @@ export function UnifiedAuthCard({
     });
   };
 
-  const handleRequestOtp = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setError("");
-    setInfoMsg("");
-    setSandboxCode("");
-    start(async () => {
-      const res = await requestPhoneOtp(phone);
-      if (res?.error) {
-        setError(res.error);
-        if (res.cooldownSeconds) setCooldown(res.cooldownSeconds);
-        return;
-      }
-      setIsNewUser(Boolean(res.isNewUser));
-      setSandboxCode(res.sandboxCode ?? "");
-      setCooldown(res.cooldownSeconds ?? 60);
-      setOtpStep("code");
-    });
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setInfoMsg("");
-    start(async () => {
-      const res = await verifyPhoneOtp(phone, otpCode, nextPath, newUserName);
-      if (res?.error) setError(res.error);
-    });
-  };
-
   const handleUnconfiguredGoogle = () => {
     setError("");
     setInfoMsg(
-      "ورود یک‌کلیکی با گوگل (جیمیل) آماده اتصال است. مدیر فروشگاه می‌تواند Client ID و Client Secret گوگل را در بخش «تنظیمات مدیریت ← ورود با گوگل» وارد کند تا فوراً فعال شود."
+      "ورود یک‌کلیکی با گوگل (جیمیل) آماده اتصال است. مدیر فروشگاه می‌تواند Client ID و Client Secret گوگل را در «تنظیمات مدیریت ← ورود با گوگل» وارد کند تا فوراً فعال شود."
     );
   };
 
@@ -457,6 +569,12 @@ export function UnifiedAuthCard({
     "relative flex items-center rounded-2xl border t-border t-surface-alt focus-within:bg-[var(--surface)] focus-within:border-[var(--brand)] focus-within:ring-4 focus-within:ring-[var(--brand)]/12 transition-all";
   const fieldInputCls =
     "w-full h-12 bg-transparent text-sm t-ink placeholder:opacity-55 focus:outline-none";
+
+  const formatCooldown = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${toFa(String(m).padStart(2, "0"))}:${toFa(String(s).padStart(2, "0"))}`;
+  };
 
   return (
     <AuthShell
@@ -466,474 +584,411 @@ export function UnifiedAuthCard({
       productCount={productCount}
       showcaseProducts={showcaseProducts}
     >
-      {/* سوییچر شناور ورود / ثبت‌نام */}
-      <div className="mb-5">
-        <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl t-surface-alt border t-border mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab("login");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-              authTab === "login"
-                ? "t-surface t-brand-text shadow-sm border t-border"
-                : "t-muted hover:text-[var(--ink)]"
-            }`}
-          >
-            ورود به حساب
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab("register");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-              authTab === "register"
-                ? "t-surface t-brand-text shadow-sm border t-border"
-                : "t-muted hover:text-[var(--ink)]"
-            }`}
-          >
-            ثبت‌نام سریع
-          </button>
-        </div>
+      {/* مرحله ۱: یک کادر هوشمند یکپارچه (مدل بانی‌مد) */}
+      {step === "identify" && (
+        <div className="space-y-5">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold t-accent-soft t-brand-text px-2.5 py-1 rounded-full mb-3">
+              <SparklesIcon className="w-3.5 h-3.5" />
+              ورود و عضویت سریع
+            </div>
+            <h1 className="text-2xl sm:text-[1.65rem] font-black t-ink tracking-tight">
+              ورود | ثبت‌نام
+            </h1>
+            <p className="text-xs sm:text-sm t-muted mt-1.5 leading-6">
+              سلام! لطفاً {otpEnabled && otpReady ? "شماره موبایل یا ایمیل" : "ایمیل یا شماره موبایل"} خود را وارد کنید.
+            </p>
+          </div>
 
-        <h1 className="text-xl sm:text-2xl font-black t-ink tracking-tight">
-          {authTab === "login" ? "دوباره خوش آمدید 👋" : "در چند ثانیه عضو شوید ✨"}
-        </h1>
-        <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
-          {authTab === "login"
-            ? "روش دلخواهتان را برای ورود سریع به حساب کاربری انتخاب کنید."
-            : "بدون فرم‌های طولانی! آدرس و اطلاعات ارسال را موقع اولین خرید وارد می‌کنید."}
-        </p>
-      </div>
+          {error && (
+            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5">
+              {error}
+            </div>
+          )}
 
-      {/* دکمه گوگل (جیمیل) */}
-      <div className="mb-4">
-        <GoogleButton
-          href={`/api/auth/google?redirect=${encodeURIComponent(nextPath)}`}
-          label={authTab === "login" ? "ادامه با حساب گوگل (Gmail)" : "ثبت‌نام با حساب گوگل (Gmail)"}
-          configured={googleEnabled}
-          onUnconfiguredClick={handleUnconfiguredGoogle}
-        />
-      </div>
+          {infoMsg && (
+            <div className="t-accent-soft border border-[var(--brand)]/25 t-ink text-xs leading-6 rounded-2xl p-3.5">
+              {infoMsg}
+            </div>
+          )}
 
-      {/* جداکننده ظریف */}
-      <div className="relative my-5 text-center">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t t-border" />
-        </div>
-        <span className="relative t-surface px-3 text-[11px] font-bold t-muted">
-          {otpEnabled ? "یا با موبایل / ایمیل" : "یا با ایمیل و رمز عبور"}
-        </span>
-      </div>
-
-      {/* انتخابگر روش موبایل یا ایمیل */}
-      {otpEnabled && (
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setMethod("phone");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              method === "phone"
-                ? "t-accent-soft t-brand-text border-[var(--brand)] shadow-xs"
-                : "t-surface t-border t-muted hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
-            }`}
-          >
-            <PhoneIcon className="w-3.5 h-3.5" />
-            شماره موبایل (کد تایید)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMethod("email");
-              setError("");
-              setInfoMsg("");
-            }}
-            className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              method === "email"
-                ? "t-accent-soft t-brand-text border-[var(--brand)] shadow-xs"
-                : "t-surface t-border t-muted hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
-            }`}
-          >
-            <MailIcon className="w-3.5 h-3.5" />
-            ایمیل / جیمیل
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5 mb-4">
-          {error}
-        </div>
-      )}
-
-      {infoMsg && (
-        <div className="t-accent-soft border border-[var(--brand)]/25 t-ink text-xs leading-6 rounded-2xl p-3.5 mb-4">
-          {infoMsg}
-        </div>
-      )}
-
-      {/* فرم ۱: موبایل و کد یک‌بار مصرف */}
-      {method === "phone" && otpEnabled ? (
-        otpStep === "phone" ? (
-          <form key="otp-phone-form" onSubmit={handleRequestOtp} className="space-y-4">
-            {!otpReady && (
-              <div className="p-3.5 t-surface-alt border t-border rounded-2xl text-xs t-muted leading-6">
-                سرویس پیامک هنوز در تنظیمات مدیریت فعال نشده است. می‌توانید فعلاً با{" "}
-                <button
-                  type="button"
-                  onClick={() => setMethod("email")}
-                  className="t-brand-text font-bold underline"
-                >
-                  ایمیل و رمز عبور
-                </button>{" "}
-                ادامه دهید.
-              </div>
-            )}
-
+          <form key="smart-identify-form" onSubmit={handleIdentify} className="space-y-4">
             <div>
-              <label htmlFor="auth-otp-phone" className="block text-xs font-bold t-ink mb-1.5">
-                شماره موبایل
+              <label htmlFor="auth-smart-id" className="block text-xs font-bold t-ink mb-2">
+                {otpEnabled && otpReady ? "شماره موبایل یا ایمیل / جیمیل" : "ایمیل / جیمیل یا شماره موبایل"}
               </label>
               <div className={fieldWrapCls}>
-                <span className="pr-3.5 pl-2 t-muted">
-                  <PhoneIcon className="w-4 h-4" />
+                <span className="pr-3.5 pl-2 t-brand-text">
+                  {isTypingPhone ? (
+                    <PhoneIcon className="w-4 h-4" />
+                  ) : isTypingEmail ? (
+                    <MailIcon className="w-4 h-4" />
+                  ) : (
+                    <UserIcon className="w-4 h-4 t-muted" />
+                  )}
                 </span>
                 <input
-                  id="auth-otp-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  required
-                  dir="ltr"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="09121234567"
-                  className={`${fieldInputCls} pl-3.5 text-left font-mono tracking-wider`}
-                />
-              </div>
-              <p className="text-[11px] t-muted mt-1.5">
-                اگر قبلاً عضو نشده‌اید، پس از تایید کد حسابتان خودکار ساخته می‌شود.
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={pending || !otpReady}
-              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
-            >
-              <span>{pending ? "در حال ارسال کد..." : "دریافت کد تایید پیامکی"}</span>
-              <ArrowIcon className="w-4 h-4" />
-            </button>
-          </form>
-        ) : (
-          <form key="otp-verify-form" onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="flex items-center justify-between p-3.5 t-surface-alt border t-border rounded-2xl text-xs">
-              <span className="t-muted">
-                کد ۶ رقمی به <strong className="t-ink font-mono" dir="ltr">{phone}</strong> ارسال شد
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setOtpStep("phone");
-                  setOtpCode("");
-                  setError("");
-                }}
-                className="t-brand-text font-bold hover:underline shrink-0"
-              >
-                تغییر شماره
-              </button>
-            </div>
-
-            {sandboxCode && (
-              <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 flex items-center justify-between gap-2">
-                <span>کد آزمایشی (Sandbox):</span>
-                <button
-                  type="button"
-                  onClick={() => setOtpCode(sandboxCode)}
-                  className="font-mono font-black text-sm px-2.5 py-0.5 rounded-lg bg-amber-500 text-white"
-                  dir="ltr"
-                  title="کلیک برای پر کردن خودکار"
-                >
-                  {sandboxCode}
-                </button>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="auth-otp-code" className="block text-xs font-bold t-ink mb-1.5">
-                کد تایید ۶ رقمی
-              </label>
-              <div className={fieldWrapCls}>
-                <input
-                  id="auth-otp-code"
+                  id="auth-smart-id"
                   type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
+                  autoComplete="username"
                   required
                   dir="ltr"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="• • • • • •"
-                  className={`${fieldInputCls} px-4 text-center font-mono text-lg tracking-[0.45em] font-black`}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  className={`${fieldInputCls} pl-4 text-left`}
                 />
               </div>
             </div>
-
-            {isNewUser && (
-              <div>
-                <label htmlFor="auth-otp-name" className="block text-xs font-bold t-ink mb-1.5">
-                  نام شما <span className="t-muted font-normal">(اختیاری)</span>
-                </label>
-                <div className={fieldWrapCls}>
-                  <span className="pr-3.5 pl-2 t-muted">
-                    <UserIcon className="w-4 h-4" />
-                  </span>
-                  <input
-                    id="auth-otp-name"
-                    type="text"
-                    value={newUserName}
-                    onChange={(e) => setNewUserName(e.target.value)}
-                    placeholder="مثلاً: محمد رضایی"
-                    className={`${fieldInputCls} pl-3.5`}
-                  />
-                </div>
-              </div>
-            )}
 
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || !identifier.trim()}
               className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
             >
-              <span>{pending ? "در حال بررسی..." : "تایید و ورود به حساب"}</span>
+              <span>{pending ? "لطفاً صبر کنید..." : "ادامه"}</span>
               <ArrowIcon className="w-4 h-4" />
             </button>
-
-            <div className="text-center text-xs t-muted pt-1">
-              {cooldown > 0 ? (
-                <span>ارسال مجدد کد تا {toFa(cooldown)} ثانیه دیگر</span>
-              ) : (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => handleRequestOtp()}
-                  className="t-brand-text font-bold hover:underline"
-                >
-                  ارسال مجدد کد تایید
-                </button>
-              )}
-            </div>
           </form>
-        )
-      ) : authTab === "login" ? (
-        /* فرم ۲: ورود با ایمیل یا موبایل + رمز عبور */
-        <form key="email-login-form" onSubmit={handleEmailLogin} className="space-y-4">
-          <div>
-            <label htmlFor="auth-login-id" className="block text-xs font-bold t-ink mb-1.5">
-              ایمیل یا شماره موبایل
-            </label>
-            <div className={fieldWrapCls}>
-              <span className="pr-3.5 pl-2 t-muted">
-                <MailIcon className="w-4 h-4" />
-              </span>
-              <input
-                id="auth-login-id"
-                name="email"
-                type="text"
-                autoComplete="username"
-                required
-                dir="ltr"
-                value={loginIdentifier}
-                onChange={(e) => setLoginIdentifier(e.target.value)}
-                placeholder="name@gmail.com یا 09121234567"
-                className={`${fieldInputCls} pl-3.5 text-left`}
-              />
+
+          <div className="relative text-center">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t t-border" />
             </div>
+            <span className="relative t-surface px-3 text-[11px] font-bold t-muted">یا</span>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="auth-login-pass" className="text-xs font-bold t-ink">
-                رمز عبور
-              </label>
-              <Link href="/account/reset-password" className="text-xs t-brand-text font-bold hover:underline">
-                فراموشی رمز؟
-              </Link>
-            </div>
-            <div className={fieldWrapCls}>
-              <span className="pr-3.5 pl-2 t-muted">
-                <KeyIcon className="w-4 h-4" />
-              </span>
-              <input
-                id="auth-login-pass"
-                name="password"
-                type={showPass ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                dir="ltr"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••"
-                className={`${fieldInputCls} pl-10 text-left`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((v) => !v)}
-                aria-label="نمایش رمز عبور"
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
-              >
-                {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
-          >
-            <span>{pending ? "در حال ورود..." : "ورود به حساب کاربری"}</span>
-            <ArrowIcon className="w-4 h-4" />
-          </button>
-        </form>
-      ) : (
-        /* فرم ۳: ثبت‌نام سریع با ایمیل (فقط ایمیل + رمز + نام اختیاری) */
-        <form key="email-register-form" onSubmit={handleEmailRegister} className="space-y-3.5">
-          <div>
-            <label htmlFor="auth-reg-email" className="block text-xs font-bold t-ink mb-1.5">
-              ایمیل / جیمیل
-            </label>
-            <div className={fieldWrapCls}>
-              <span className="pr-3.5 pl-2 t-muted">
-                <MailIcon className="w-4 h-4" />
-              </span>
-              <input
-                id="auth-reg-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                dir="ltr"
-                value={regEmail}
-                onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="name@gmail.com"
-                className={`${fieldInputCls} pl-3.5 text-left`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="auth-reg-pass" className="block text-xs font-bold t-ink mb-1.5">
-              رمز عبور <span className="t-muted font-normal">(حداقل ۶ کاراکتر)</span>
-            </label>
-            <div className={fieldWrapCls}>
-              <span className="pr-3.5 pl-2 t-muted">
-                <KeyIcon className="w-4 h-4" />
-              </span>
-              <input
-                id="auth-reg-pass"
-                name="password"
-                type={showPass ? "text" : "password"}
-                autoComplete="new-password"
-                required
-                minLength={6}
-                dir="ltr"
-                value={regPassword}
-                onChange={(e) => setRegPassword(e.target.value)}
-                placeholder="یک رمز عبور دلخواه"
-                className={`${fieldInputCls} pl-10 text-left`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((v) => !v)}
-                aria-label="نمایش رمز عبور"
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
-              >
-                {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-              </button>
-            </div>
-            {strength > 0 && (
-              <div className="flex items-center gap-1.5 mt-2 px-1">
-                <div
-                  className={`h-1.5 flex-1 rounded-full transition-colors ${
-                    strength >= 1
-                      ? strength === 1
-                        ? "bg-rose-400"
-                        : strength === 2
-                        ? "bg-amber-400"
-                        : "bg-emerald-500"
-                      : "t-surface-alt"
-                  }`}
-                />
-                <div
-                  className={`h-1.5 flex-1 rounded-full transition-colors ${
-                    strength >= 2 ? (strength === 2 ? "bg-amber-400" : "bg-emerald-500") : "t-surface-alt"
-                  }`}
-                />
-                <div
-                  className={`h-1.5 flex-1 rounded-full transition-colors ${
-                    strength >= 3 ? "bg-emerald-500" : "t-surface-alt"
-                  }`}
-                />
-                <span className="text-[11px] font-bold t-muted mr-1">
-                  {strength === 1 ? "ضعیف" : strength === 2 ? "متوسط" : "قوی"}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="auth-reg-name" className="block text-xs font-bold t-ink mb-1.5">
-              نام و نام خانوادگی <span className="t-muted font-normal">(اختیاری)</span>
-            </label>
-            <div className={fieldWrapCls}>
-              <span className="pr-3.5 pl-2 t-muted">
-                <UserIcon className="w-4 h-4" />
-              </span>
-              <input
-                id="auth-reg-name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                value={regName}
-                onChange={(e) => setRegName(e.target.value)}
-                placeholder="می‌توانید بعداً تکمیل کنید"
-                className={`${fieldInputCls} pl-3.5`}
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all mt-1"
-          >
-            <span>{pending ? "در حال ساخت حساب..." : "ایجاد حساب و شروع خرید"}</span>
-            <ArrowIcon className="w-4 h-4" />
-          </button>
+          <GoogleButton
+            href={`/api/auth/google?redirect=${encodeURIComponent(nextPath)}`}
+            label="ادامه با حساب گوگل (Gmail)"
+            configured={googleEnabled}
+            onUnconfiguredClick={handleUnconfiguredGoogle}
+          />
 
           <p className="text-[11px] t-muted text-center leading-5 pt-1">
-            با عضویت،{" "}
+            ورود شما به معنای پذیرش{" "}
             <Link href="/terms" className="t-brand-text hover:underline font-semibold">
-              قوانین
+              شرایط و قوانین
             </Link>{" "}
             و{" "}
             <Link href="/privacy" className="t-brand-text hover:underline font-semibold">
               حریم خصوصی
             </Link>{" "}
-            را می‌پذیرید. شماره و آدرس را هنگام خرید تکمیل می‌کنید.
+            {storeName} است.
           </p>
-        </form>
+        </div>
+      )}
+
+      {/* مرحله ۲-الف: ۶ خانه کد تایید پیامکی (موبایل) */}
+      {step === "phone_otp" && (
+        <div className="space-y-5">
+          <div>
+            <button
+              type="button"
+              onClick={resetToIdentify}
+              className="inline-flex items-center gap-1 text-xs font-bold t-muted hover:text-[var(--brand)] mb-3 transition"
+            >
+              <ChevronIcon className="w-3.5 h-3.5" />
+              تغییر شماره موبایل
+            </button>
+            <h1 className="text-xl sm:text-2xl font-black t-ink">کد تایید را وارد کنید</h1>
+            <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
+              {isNewOtpUser
+                ? "حساب جدید برایتان ساخته می‌شود؛ "
+                : ""}
+              کد ۶ رقمی ارسال‌شده به{" "}
+              <strong className="t-ink font-mono" dir="ltr">
+                {resolvedId}
+              </strong>{" "}
+              را وارد کنید.
+            </p>
+          </div>
+
+          {error && (
+            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5">
+              {error}
+            </div>
+          )}
+
+          {sandboxCode && (
+            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 flex items-center justify-between gap-2">
+              <span>کد تست (حالت آزمایشی):</span>
+              <button
+                type="button"
+                onClick={() => setOtpCode(sandboxCode)}
+                className="font-mono font-black text-sm px-3 py-1 rounded-xl bg-amber-500 text-white hover:bg-amber-600 transition"
+                dir="ltr"
+                title="کلیک برای پر کردن خودکار"
+              >
+                {sandboxCode}
+              </button>
+            </div>
+          )}
+
+          <form key="smart-otp-form" onSubmit={handleVerifyOtp} className="space-y-5">
+            <OtpBoxes value={otpCode} onChange={setOtpCode} disabled={pending} />
+
+            <button
+              type="submit"
+              disabled={pending || otpCode.length < 6}
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
+            >
+              <span>{pending ? "در حال تایید..." : "تایید و ورود به حساب"}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+            {cooldown > 0 ? (
+              <span className="t-muted font-medium">
+                ارسال مجدد کد تا <strong className="t-ink font-mono">{formatCooldown(cooldown)}</strong>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={handleResendOtp}
+                className="t-brand-text font-bold hover:underline"
+              >
+                ارسال مجدد کد تایید
+              </button>
+            )}
+
+            {hasPhonePassword && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("phone_password");
+                }}
+                className="t-muted hover:text-[var(--brand)] font-bold transition"
+              >
+                ورود با رمز عبور
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* مرحله ۲-ب: ورود با رمز عبور (ایمیل یا موبایل دارای رمز) */}
+      {(step === "email_login" || step === "phone_password") && (
+        <div className="space-y-5">
+          <div>
+            <button
+              type="button"
+              onClick={resetToIdentify}
+              className="inline-flex items-center gap-1 text-xs font-bold t-muted hover:text-[var(--brand)] mb-3 transition"
+            >
+              <ChevronIcon className="w-3.5 h-3.5" />
+              تغییر {step === "phone_password" ? "شماره موبایل" : "ایمیل"}
+            </button>
+            <h1 className="text-xl sm:text-2xl font-black t-ink">رمز عبور را وارد کنید</h1>
+            <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
+              ورود به حساب{" "}
+              <strong className="t-ink font-mono" dir="ltr">
+                {resolvedId}
+              </strong>
+            </p>
+          </div>
+
+          {error && (
+            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5">
+              {error}
+            </div>
+          )}
+
+          <form key="smart-login-pass-form" onSubmit={handlePasswordLogin} className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="auth-step-login-pass" className="text-xs font-bold t-ink">
+                  رمز عبور
+                </label>
+                <Link href="/account/reset-password" className="text-xs t-brand-text font-bold hover:underline">
+                  فراموشی رمز عبور؟
+                </Link>
+              </div>
+              <div className={fieldWrapCls}>
+                <span className="pr-3.5 pl-2 t-muted">
+                  <KeyIcon className="w-4 h-4" />
+                </span>
+                <input
+                  id="auth-step-login-pass"
+                  type={showPass ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoFocus
+                  required
+                  dir="ltr"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`${fieldInputCls} pl-10 text-left`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label="نمایش رمز عبور"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
+                >
+                  {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={pending || !password}
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
+            >
+              <span>{pending ? "در حال ورود..." : "ورود به حساب"}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* مرحله ۲-ج: ثبت‌نام فوری ایمیل جدید (فقط ۱ فیلد رمز عبور!) */}
+      {step === "email_register" && (
+        <div className="space-y-5">
+          <div>
+            <button
+              type="button"
+              onClick={resetToIdentify}
+              className="inline-flex items-center gap-1 text-xs font-bold t-muted hover:text-[var(--brand)] mb-3 transition"
+            >
+              <ChevronIcon className="w-3.5 h-3.5" />
+              تغییر ایمیل
+            </button>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 px-2.5 py-1 rounded-full mb-2 mr-2">
+              <SparklesIcon className="w-3.5 h-3.5" />
+              ساخت حساب جدید
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black t-ink">یک رمز عبور انتخاب کنید</h1>
+            <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
+              حساب جدید با{" "}
+              <strong className="t-ink font-mono" dir="ltr">
+                {resolvedId}
+              </strong>{" "}
+              ساخته می‌شود.
+            </p>
+          </div>
+
+          {error && (
+            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 text-xs sm:text-sm font-bold rounded-2xl p-3.5">
+              {error}
+            </div>
+          )}
+
+          <form key="smart-register-pass-form" onSubmit={handleEmailRegister} className="space-y-4">
+            <div>
+              <label htmlFor="auth-step-reg-pass" className="block text-xs font-bold t-ink mb-2">
+                رمز عبور <span className="t-muted font-normal">(حداقل ۶ کاراکتر)</span>
+              </label>
+              <div className={fieldWrapCls}>
+                <span className="pr-3.5 pl-2 t-muted">
+                  <KeyIcon className="w-4 h-4" />
+                </span>
+                <input
+                  id="auth-step-reg-pass"
+                  type={showPass ? "text" : "password"}
+                  autoComplete="new-password"
+                  autoFocus
+                  required
+                  minLength={6}
+                  dir="ltr"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="حداقل ۶ کاراکتر"
+                  className={`${fieldInputCls} pl-10 text-left`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label="نمایش رمز عبور"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 t-muted hover:text-[var(--ink)] transition"
+                >
+                  {showPass ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                </button>
+              </div>
+              {strength > 0 && (
+                <div className="flex items-center gap-1.5 mt-2 px-1">
+                  <div
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      strength >= 1
+                        ? strength === 1
+                          ? "bg-rose-400"
+                          : strength === 2
+                          ? "bg-amber-400"
+                          : "bg-emerald-500"
+                        : "t-surface-alt"
+                    }`}
+                  />
+                  <div
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      strength >= 2 ? (strength === 2 ? "bg-amber-400" : "bg-emerald-500") : "t-surface-alt"
+                    }`}
+                  />
+                  <div
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      strength >= 3 ? "bg-emerald-500" : "t-surface-alt"
+                    }`}
+                  />
+                  <span className="text-[11px] font-bold t-muted mr-1">
+                    {strength === 1 ? "ضعیف" : strength === 2 ? "متوسط" : "قوی"}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={pending || password.length < 6}
+              className="w-full h-12 rounded-2xl t-cta-primary text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_var(--brand)] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 transition-all"
+            >
+              <span>{pending ? "در حال ساخت حساب..." : "تکمیل ثبت‌نام و ورود"}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </button>
+
+            <p className="text-[11px] t-muted text-center leading-5">
+              اطلاعات ارسال (نام، موبایل و آدرس) را فقط یک‌بار هنگام ثبت سفارش وارد می‌کنید.
+            </p>
+          </form>
+        </div>
+      )}
+
+      {/* مرحله ۲-د: حساب متصل به گوگل */}
+      {step === "google_only" && (
+        <div className="space-y-5">
+          <div>
+            <button
+              type="button"
+              onClick={resetToIdentify}
+              className="inline-flex items-center gap-1 text-xs font-bold t-muted hover:text-[var(--brand)] mb-3 transition"
+            >
+              <ChevronIcon className="w-3.5 h-3.5" />
+              بازگشت
+            </button>
+            <h1 className="text-xl sm:text-2xl font-black t-ink">ورود با حساب گوگل</h1>
+            <p className="text-xs sm:text-sm t-muted mt-1 leading-6">
+              حساب{" "}
+              <strong className="t-ink font-mono" dir="ltr">
+                {resolvedId}
+              </strong>{" "}
+              با گوگل ساخته شده است. با یک کلیک وارد شوید:
+            </p>
+          </div>
+
+          {infoMsg && (
+            <div className="t-accent-soft border border-[var(--brand)]/25 t-ink text-xs leading-6 rounded-2xl p-3.5">
+              {infoMsg}
+            </div>
+          )}
+
+          <GoogleButton
+            href={`/api/auth/google?redirect=${encodeURIComponent(nextPath)}`}
+            label="ادامه با حساب گوگل (Gmail)"
+            configured={googleEnabled}
+            onUnconfiguredClick={handleUnconfiguredGoogle}
+          />
+        </div>
       )}
     </AuthShell>
   );
