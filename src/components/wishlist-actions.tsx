@@ -41,7 +41,7 @@ export default function WishlistBulkActions({ hasAvailable }: { hasAvailable: bo
           type="button"
           disabled={pending}
           onClick={handleAddAll}
-          className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 t-brand-bg text-xs font-bold px-3.5 py-2 t-btn disabled:opacity-50 transition"
         >
           <CartIcon className="w-4 h-4" />
           افزودن همه موجودها به سبد
@@ -53,14 +53,14 @@ export default function WishlistBulkActions({ hasAvailable }: { hasAvailable: bo
             type="button"
             disabled={pending}
             onClick={handleClear}
-            className="bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-xl"
+            className="bg-rose-600 text-white text-xs font-bold px-3 py-2 t-btn"
           >
             پاک کردن قطعی
           </button>
           <button
             type="button"
             onClick={() => setConfirmClear(false)}
-            className="border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl"
+            className="border t-border t-muted text-xs font-bold px-3 py-2 t-btn"
           >
             انصراف
           </button>
@@ -69,7 +69,7 @@ export default function WishlistBulkActions({ hasAvailable }: { hasAvailable: bo
         <button
           type="button"
           onClick={() => setConfirmClear(true)}
-          className="inline-flex items-center gap-1.5 border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold px-3 py-2 rounded-xl"
+          className="inline-flex items-center gap-1.5 border border-rose-500/30 text-rose-600 hover:bg-rose-500/10 text-xs font-bold px-3 py-2 t-btn transition"
         >
           <TrashIcon className="w-4 h-4" />
           پاک کردن لیست

@@ -42,7 +42,7 @@ export default function AccountNav({
   const counts = { wishlistCount, unread, pendingOrders, openTickets };
 
   return (
-    <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
+    <nav className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-1 px-1 pb-0.5 lg:pb-0 lg:mx-0 lg:px-0">
       {links.map((l) => {
         const active = l.href === "/account" ? pathname === "/account" : pathname.startsWith(l.href);
         const count = l.badgeKey ? counts[l.badgeKey] : 0;
@@ -51,20 +51,24 @@ export default function AccountNav({
             ? "bg-amber-500 text-white"
             : l.badgeKey === "openTickets"
             ? "bg-emerald-600 text-white"
-            : "bg-indigo-600 text-white";
+            : "t-brand-bg";
 
         return (
           <Link
             key={l.href}
             href={l.href}
-            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition ${
-              active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
+            className={`snap-start flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] t-btn text-xs sm:text-sm font-bold whitespace-nowrap transition shrink-0 lg:shrink border lg:border-transparent ${
+              active
+                ? "t-accent-soft t-brand-text border-[var(--brand)] lg:border-transparent"
+                : "t-surface-alt lg:bg-transparent t-border t-muted hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]"
             }`}
           >
-            <l.icon className="w-5 h-5 shrink-0" />
+            <l.icon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <span>{l.label}</span>
             {count > 0 && (
-              <span className={`mr-auto min-w-5 h-5 px-1.5 rounded-full text-[11px] flex items-center justify-center ${badgeColor}`}>
+              <span
+                className={`mr-auto min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${badgeColor}`}
+              >
                 {toFa(count)}
               </span>
             )}

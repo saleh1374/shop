@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 const CACHE_TTL = 60_000;
 let cache: { data: Record<string, string>; at: number } | null = null;
 
-const EPHEMERAL_PREFIXES = ["login_fail:", "reset_token:", "reset_rate:"];
+const EPHEMERAL_PREFIXES = ["login_fail:", "reset_token:", "reset_rate:", "otp_code:", "otp_rate:"];
 
 export async function getSettings(): Promise<Record<string, string>> {
   if (cache && Date.now() - cache.at < CACHE_TTL) return cache.data;

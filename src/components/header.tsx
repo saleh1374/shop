@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { toFa } from "@/lib/format";
 import SearchBox from "@/components/search-box";
 import HeaderMobileDrawer from "@/components/header-mobile-drawer";
-import { CartIcon, UserIcon, MenuIcon, HeartIcon, BellIcon, TruckIcon } from "@/components/icons";
+import { CartIcon, UserIcon, MenuIcon, HeartIcon, BellIcon, TruckIcon, SettingsIcon } from "@/components/icons";
 
 export default async function Header() {
   const [settings, user, categories] = await Promise.all([
@@ -59,7 +59,7 @@ export default async function Header() {
 
       {cfg.showAnnouncement && cfg.announcementText && (
         <div
-          className="text-[11px] sm:text-xs font-medium text-center py-2 px-4 tracking-wide relative z-20"
+          className="text-[11px] sm:text-xs font-medium text-center py-1.5 sm:py-2 px-3 sm:px-4 tracking-wide relative z-20 truncate"
           style={{ backgroundColor: "var(--announcement-bg)", color: "var(--announcement-fg)" }}
         >
           {cfg.announcementText}
@@ -84,293 +84,382 @@ export default async function Header() {
           </div>
         )}
 
-      <div className="t-container relative z-10">
-        {cfg.headerStyle === "centered" ? (
-          <div className="flex items-center justify-between gap-3 t-header-bar">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="t-container relative z-10">
+          {/* ==========================================================
+              نسخه موبایل اختصاصی (تمیز، خلوت + نوار جستجوی تمام‌عرض)
+             ========================================================== */}
+          <div className="md:hidden">
+            <div className="flex items-center justify-between gap-2 h-14">
               <HeaderMobileDrawer
                 storeName={storeName}
                 categories={categories}
                 isAdmin={user?.role === "ADMIN"}
                 isLoggedIn={Boolean(user)}
               />
-              {cfg.showHeaderSearch && (
-                <div className="hidden md:block w-full max-w-xs">
-                  <Suspense fallback={<div className="h-9 t-surface-alt t-btn" />}>
-                    <SearchBox />
-                  </Suspense>
-                </div>
-              )}
-            </div>
 
-            <Link href="/" className="flex items-center gap-2.5 shrink-0 justify-center">
-              {storeLogo ? (
-                <div
-                  className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
-                  style={{
-                    borderColor: "var(--border-color)",
-                    borderRadius: "var(--radius-btn)",
-                    backgroundColor: "var(--surface)",
-                  }}
-                >
-                  <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
-                </div>
-              ) : (
-                <span
-                  className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0"
-                  style={{
-                    backgroundColor: "var(--brand)",
-                    color: "var(--brand-fg)",
-                    borderRadius: "var(--radius-btn)",
-                  }}
-                >
-                  {storeName.charAt(0)}
-                </span>
-              )}
-              <div className="flex flex-col leading-tight text-center sm:text-right">
-                <span className="font-black t-store-name tracking-tight">{storeName}</span>
-                {storeTagline && (
-                  <span className="hidden sm:block text-[10px] opacity-75 line-clamp-1 max-w-[200px]">{storeTagline}</span>
-                )}
-              </div>
-            </Link>
-
-            <div className="flex items-center justify-end gap-1 flex-1 shrink-0">
-              {user?.role === "ADMIN" && (
-                <Link
-                  href="/admin"
-                  className="hidden lg:flex items-center gap-1.5 px-3 py-2 text-xs font-bold t-accent-soft t-btn transition hover:opacity-90"
-                >
-                  مدیریت
-                </Link>
-              )}
-              <Link
-                href={user ? "/account" : "/account/login"}
-                className="flex items-center gap-1.5 px-2.5 py-2 t-btn text-sm font-bold hover:opacity-75 transition"
-                aria-label="حساب کاربری"
-              >
-                {user?.image ? (
-                  <div className="relative w-6 h-6 rounded-full overflow-hidden border t-border">
-                    <Image src={user.image} alt={user.name} fill className="object-cover" sizes="24px" />
+              <Link href="/" className="flex items-center gap-2 min-w-0">
+                {storeLogo ? (
+                  <div
+                    className="relative w-8 h-8 overflow-hidden border shrink-0 flex items-center justify-center p-0.5"
+                    style={{
+                      borderColor: "var(--border-color)",
+                      borderRadius: "var(--radius-btn)",
+                      backgroundColor: "var(--surface)",
+                    }}
+                  >
+                    <Image src={storeLogo} alt={storeName} fill sizes="32px" className="object-contain p-0.5" />
                   </div>
                 ) : (
-                  <UserIcon className="w-5 h-5" />
-                )}
-              </Link>
-              {user && (
-                <Link
-                  href="/account/wishlist"
-                  className="relative hidden sm:flex items-center p-2 t-btn hover:opacity-75 transition"
-                  aria-label="علاقه‌مندی‌ها"
-                >
-                  <HeartIcon className="w-5 h-5" />
-                  {wishlistCount > 0 && (
-                    <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
-                      {toFa(wishlistCount)}
-                    </span>
-                  )}
-                </Link>
-              )}
-              <Link
-                href="/cart"
-                className="relative flex items-center gap-1.5 px-3 py-2 t-btn text-xs font-bold border transition hover:opacity-90"
-                style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.35)" : "var(--border-color)" }}
-                aria-label="سبد خرید"
-              >
-                <CartIcon className="w-4 h-4" />
-                {count > 0 && (
                   <span
-                    className="min-w-5 h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
-                    style={{ backgroundColor: "var(--brand)", color: "var(--brand-fg)" }}
+                    className="w-8 h-8 flex items-center justify-center font-black text-sm shrink-0"
+                    style={{
+                      backgroundColor: "var(--brand)",
+                      color: "var(--brand-fg)",
+                      borderRadius: "var(--radius-btn)",
+                    }}
                   >
-                    {toFa(count)}
+                    {storeName.charAt(0)}
                   </span>
                 )}
+                <span className="font-black text-base tracking-tight truncate">{storeName}</span>
               </Link>
-            </div>
-          </div>
-        ) : (
-        <div className="flex items-center gap-3 t-header-bar">
-          <HeaderMobileDrawer
-            storeName={storeName}
-            categories={categories}
-            isAdmin={user?.role === "ADMIN"}
-            isLoggedIn={Boolean(user)}
-          />
 
-          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            {storeLogo ? (
-              <div
-                className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
-                style={{
-                  borderColor: "var(--border-color)",
-                  borderRadius: "var(--radius-btn)",
-                  backgroundColor: "var(--surface)",
-                }}
-              >
-                <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
-              </div>
-            ) : (
-              <span
-                className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0 transition"
-                style={{
-                  backgroundColor: "var(--brand)",
-                  color: "var(--brand-fg)",
-                  borderRadius: "var(--radius-btn)",
-                }}
-              >
-                {storeName.charAt(0)}
-              </span>
-            )}
-            <div className="hidden sm:flex flex-col leading-tight">
-              <span className="font-black t-store-name tracking-tight">{storeName}</span>
-              {storeTagline && (
-                <span className="text-[10px] opacity-75 line-clamp-1 max-w-[190px]">{storeTagline}</span>
-              )}
-            </div>
-          </Link>
-
-          {cfg.showHeaderSearch && (
-            <Suspense fallback={<div className="flex-1 max-w-xl h-10 t-surface-alt t-btn" />}>
-              <SearchBox />
-            </Suspense>
-          )}
-
-          <div className="flex items-center gap-1 mr-auto shrink-0">
-            {user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                className="hidden md:flex items-center gap-1.5 px-3 py-2 text-xs font-bold t-accent-soft t-btn transition hover:opacity-90"
-              >
-                پنل مدیریت
-              </Link>
-            )}
-
-            <Link
-              href={user ? "/account" : "/account/login"}
-              className="flex items-center gap-1.5 px-2.5 py-2 t-btn text-sm font-bold hover:opacity-75 transition"
-            >
-              {user?.image ? (
-                <div className="relative w-6 h-6 rounded-full overflow-hidden border t-border">
-                  <Image src={user.image} alt={user.name} fill className="object-cover" sizes="24px" />
-                </div>
-              ) : (
-                <UserIcon className="w-5 h-5" />
-              )}
-              <span className="hidden lg:inline text-xs font-bold">{user ? "حساب من" : "ورود / ثبت‌نام"}</span>
-            </Link>
-
-            {user && (
-              <Link
-                href="/account/notifications"
-                className="relative flex items-center p-2 t-btn hover:opacity-75 transition"
-                aria-label="اعلان‌ها"
-              >
-                <BellIcon className="w-5 h-5" />
-                {unreadNotifications > 0 && (
-                  <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
-                    {toFa(unreadNotifications)}
-                  </span>
-                )}
-              </Link>
-            )}
-
-            {user && (
-              <Link
-                href="/account/wishlist"
-                className="relative hidden sm:flex items-center p-2 t-btn t-ink hover:opacity-75 transition"
-                aria-label="علاقه‌مندی‌ها"
-              >
-                <HeartIcon className="w-5 h-5" />
-                {wishlistCount > 0 && (
-                  <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
-                    {toFa(wishlistCount)}
-                  </span>
-                )}
-              </Link>
-            )}
-
-            <Link
-              href="/cart"
-              className="relative flex items-center gap-1.5 px-3 py-2 t-btn text-xs font-bold border transition hover:opacity-90"
-              style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.35)" : "var(--border-color)" }}
-              aria-label="سبد خرید"
-            >
-              <CartIcon className="w-4 h-4" />
-              <span className="hidden lg:inline">سبد خرید</span>
-              {count > 0 && (
-                <span
-                  className="min-w-5 h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
-                  style={{ backgroundColor: "var(--brand)", color: "var(--brand-fg)" }}
-                >
-                  {toFa(count)}
-                </span>
-              )}
-            </Link>
-          </div>
-        </div>
-        )}
-
-        {/* منوی دسته‌بندی دسکتاپ */}
-        {cfg.layoutMode !== "single" && cfg.showHeaderNav && (
-          <nav
-            className="t-header-nav hidden lg:flex items-center justify-between gap-2 py-2 text-xs border-t"
-            style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.2)" : "var(--border-color)" }}
-          >
-            <div className="flex items-center gap-1 flex-wrap">
-              <Link
-                href="/products"
-                className="flex items-center gap-1.5 px-3 py-1.5 t-btn font-bold hover:opacity-75 transition"
-              >
-                <MenuIcon className="w-3.5 h-3.5" />
-                همه محصولات
-              </Link>
-              {categories.map((c) => (
-                <div key={c.id} className="group relative">
+              <div className="flex items-center gap-1 shrink-0">
+                {user?.role === "ADMIN" && (
                   <Link
-                    href={`/products?category=${c.slug}`}
-                    className="px-3 py-1.5 t-btn font-semibold opacity-80 hover:opacity-100 transition block"
+                    href="/admin"
+                    aria-label="پنل مدیریت"
+                    title="پنل مدیریت"
+                    className="w-9 h-9 flex items-center justify-center t-accent-soft t-btn transition"
                   >
-                    {c.name}
+                    <SettingsIcon className="w-4 h-4" />
                   </Link>
-                  {c.children.length > 0 && (
-                    <div className="absolute right-0 top-full pt-1.5 hidden group-hover:block z-50">
-                      <div
-                        className="border shadow-lg py-2 min-w-52"
-                        style={{
-                          backgroundColor: "var(--surface)",
-                          borderColor: "var(--border-color)",
-                          borderRadius: "var(--radius-card)",
-                        }}
-                      >
-                        {c.children.map((sub) => (
-                          <Link
-                            key={sub.id}
-                            href={`/products?category=${sub.slug}`}
-                            className="block px-4 py-2 text-xs font-semibold t-muted hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
-                          >
-                            {sub.name}
-                          </Link>
-                        ))}
-                      </div>
+                )}
+                {user ? (
+                  <Link
+                    href="/account/notifications"
+                    aria-label="اعلان‌ها"
+                    className="relative w-9 h-9 flex items-center justify-center t-btn hover:opacity-75 transition"
+                  >
+                    <BellIcon className="w-5 h-5" />
+                    {unreadNotifications > 0 && (
+                      <span className="absolute top-1 left-1 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
+                        {toFa(unreadNotifications)}
+                      </span>
+                    )}
+                  </Link>
+                ) : (
+                  <Link
+                    href="/account/login"
+                    className="px-2.5 py-1.5 t-btn t-accent-soft text-xs font-bold"
+                  >
+                    ورود
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* نوار جستجوی تمام‌عرض و راحت در موبایل (برای هر دو حالت هدر کلاسیک و وسط‌چین) */}
+            {cfg.showHeaderSearch && (
+              <div className="pb-2.5">
+                <Suspense fallback={<div className="w-full h-11 t-surface-alt t-btn" />}>
+                  <SearchBox className="w-full" />
+                </Suspense>
+              </div>
+            )}
+          </div>
+
+          {/* ==========================================================
+              نسخه تبلت و دسکتاپ (md به بالا)
+             ========================================================== */}
+          <div className="hidden md:block">
+            {cfg.headerStyle === "centered" ? (
+              <div className="flex items-center justify-between gap-3 t-header-bar">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <HeaderMobileDrawer
+                    storeName={storeName}
+                    categories={categories}
+                    isAdmin={user?.role === "ADMIN"}
+                    isLoggedIn={Boolean(user)}
+                  />
+                  {cfg.showHeaderSearch && (
+                    <div className="w-full max-w-xs">
+                      <Suspense fallback={<div className="h-10 t-surface-alt t-btn" />}>
+                        <SearchBox className="w-full" />
+                      </Suspense>
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
 
-            <div className="flex items-center gap-4 text-xs font-semibold opacity-80 shrink-0">
-              <Link href="/track-order" className="inline-flex items-center gap-1.5 hover:opacity-100 transition">
-                <TruckIcon className="w-3.5 h-3.5" />
-                پیگیری سفارش
-              </Link>
-              <Link href="/contact" className="hover:opacity-100 transition">
-                تماس با ما
-              </Link>
-            </div>
-          </nav>
-        )}
-      </div>
+                <Link href="/" className="flex items-center gap-2.5 shrink-0 justify-center">
+                  {storeLogo ? (
+                    <div
+                      className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
+                      style={{
+                        borderColor: "var(--border-color)",
+                        borderRadius: "var(--radius-btn)",
+                        backgroundColor: "var(--surface)",
+                      }}
+                    >
+                      <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
+                    </div>
+                  ) : (
+                    <span
+                      className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0"
+                      style={{
+                        backgroundColor: "var(--brand)",
+                        color: "var(--brand-fg)",
+                        borderRadius: "var(--radius-btn)",
+                      }}
+                    >
+                      {storeName.charAt(0)}
+                    </span>
+                  )}
+                  <div className="flex flex-col leading-tight text-right">
+                    <span className="font-black t-store-name tracking-tight">{storeName}</span>
+                    {storeTagline && (
+                      <span className="text-[10px] opacity-75 line-clamp-1 max-w-[200px]">{storeTagline}</span>
+                    )}
+                  </div>
+                </Link>
+
+                <div className="flex items-center justify-end gap-1 flex-1 shrink-0">
+                  {user?.role === "ADMIN" && (
+                    <Link
+                      href="/admin"
+                      className="hidden lg:flex items-center gap-1.5 px-3 py-2 text-xs font-bold t-accent-soft t-btn transition hover:opacity-90"
+                    >
+                      مدیریت
+                    </Link>
+                  )}
+                  <Link
+                    href={user ? "/account" : "/account/login"}
+                    className="flex items-center gap-1.5 px-2.5 py-2 t-btn text-sm font-bold hover:opacity-75 transition"
+                    aria-label="حساب کاربری"
+                  >
+                    {user?.image ? (
+                      <div className="relative w-6 h-6 rounded-full overflow-hidden border t-border">
+                        <Image src={user.image} alt={user.name} fill className="object-cover" sizes="24px" />
+                      </div>
+                    ) : (
+                      <UserIcon className="w-5 h-5" />
+                    )}
+                  </Link>
+                  {user && (
+                    <Link
+                      href="/account/wishlist"
+                      className="relative flex items-center p-2 t-btn hover:opacity-75 transition"
+                      aria-label="علاقه‌مندی‌ها"
+                    >
+                      <HeartIcon className="w-5 h-5" />
+                      {wishlistCount > 0 && (
+                        <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                          {toFa(wishlistCount)}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+                  <Link
+                    href="/cart"
+                    className="relative flex items-center gap-1.5 px-3 py-2 t-btn text-xs font-bold border transition hover:opacity-90"
+                    style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.35)" : "var(--border-color)" }}
+                    aria-label="سبد خرید"
+                  >
+                    <CartIcon className="w-4 h-4" />
+                    {count > 0 && (
+                      <span
+                        className="min-w-5 h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
+                        style={{ backgroundColor: "var(--brand)", color: "var(--brand-fg)" }}
+                      >
+                        {toFa(count)}
+                      </span>
+                    )}
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 t-header-bar">
+                <HeaderMobileDrawer
+                  storeName={storeName}
+                  categories={categories}
+                  isAdmin={user?.role === "ADMIN"}
+                  isLoggedIn={Boolean(user)}
+                />
+
+                <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+                  {storeLogo ? (
+                    <div
+                      className="relative t-header-logo-box overflow-hidden border shrink-0 flex items-center justify-center p-1"
+                      style={{
+                        borderColor: "var(--border-color)",
+                        borderRadius: "var(--radius-btn)",
+                        backgroundColor: "var(--surface)",
+                      }}
+                    >
+                      <Image src={storeLogo} alt={storeName} fill sizes="84px" className="object-contain p-0.5" />
+                    </div>
+                  ) : (
+                    <span
+                      className="t-header-logo-box flex items-center justify-center font-black text-base shrink-0 transition"
+                      style={{
+                        backgroundColor: "var(--brand)",
+                        color: "var(--brand-fg)",
+                        borderRadius: "var(--radius-btn)",
+                      }}
+                    >
+                      {storeName.charAt(0)}
+                    </span>
+                  )}
+                  <div className="flex flex-col leading-tight">
+                    <span className="font-black t-store-name tracking-tight">{storeName}</span>
+                    {storeTagline && (
+                      <span className="text-[10px] opacity-75 line-clamp-1 max-w-[190px]">{storeTagline}</span>
+                    )}
+                  </div>
+                </Link>
+
+                {cfg.showHeaderSearch && (
+                  <Suspense fallback={<div className="flex-1 max-w-xl h-10 t-surface-alt t-btn" />}>
+                    <SearchBox />
+                  </Suspense>
+                )}
+
+                <div className="flex items-center gap-1 mr-auto shrink-0">
+                  {user?.role === "ADMIN" && (
+                    <Link
+                      href="/admin"
+                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold t-accent-soft t-btn transition hover:opacity-90"
+                    >
+                      پنل مدیریت
+                    </Link>
+                  )}
+
+                  <Link
+                    href={user ? "/account" : "/account/login"}
+                    className="flex items-center gap-1.5 px-2.5 py-2 t-btn text-sm font-bold hover:opacity-75 transition"
+                  >
+                    {user?.image ? (
+                      <div className="relative w-6 h-6 rounded-full overflow-hidden border t-border">
+                        <Image src={user.image} alt={user.name} fill className="object-cover" sizes="24px" />
+                      </div>
+                    ) : (
+                      <UserIcon className="w-5 h-5" />
+                    )}
+                    <span className="hidden lg:inline text-xs font-bold">{user ? "حساب من" : "ورود / ثبت‌نام"}</span>
+                  </Link>
+
+                  {user && (
+                    <Link
+                      href="/account/notifications"
+                      className="relative flex items-center p-2 t-btn hover:opacity-75 transition"
+                      aria-label="اعلان‌ها"
+                    >
+                      <BellIcon className="w-5 h-5" />
+                      {unreadNotifications > 0 && (
+                        <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
+                          {toFa(unreadNotifications)}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+
+                  {user && (
+                    <Link
+                      href="/account/wishlist"
+                      className="relative flex items-center p-2 t-btn t-ink hover:opacity-75 transition"
+                      aria-label="علاقه‌مندی‌ها"
+                    >
+                      <HeartIcon className="w-5 h-5" />
+                      {wishlistCount > 0 && (
+                        <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                          {toFa(wishlistCount)}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+
+                  <Link
+                    href="/cart"
+                    className="relative flex items-center gap-1.5 px-3 py-2 t-btn text-xs font-bold border transition hover:opacity-90"
+                    style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.35)" : "var(--border-color)" }}
+                    aria-label="سبد خرید"
+                  >
+                    <CartIcon className="w-4 h-4" />
+                    <span className="hidden lg:inline">سبد خرید</span>
+                    {count > 0 && (
+                      <span
+                        className="min-w-5 h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
+                        style={{ backgroundColor: "var(--brand)", color: "var(--brand-fg)" }}
+                      >
+                        {toFa(count)}
+                      </span>
+                    )}
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* منوی دسته‌بندی دسکتاپ */}
+          {cfg.layoutMode !== "single" && cfg.showHeaderNav && (
+            <nav
+              className="t-header-nav hidden lg:flex items-center justify-between gap-2 py-2 text-xs border-t"
+              style={{ borderColor: hasHeaderImg ? "rgba(255,255,255,0.2)" : "var(--border-color)" }}
+            >
+              <div className="flex items-center gap-1 flex-wrap">
+                <Link
+                  href="/products"
+                  className="flex items-center gap-1.5 px-3 py-1.5 t-btn font-bold hover:opacity-75 transition"
+                >
+                  <MenuIcon className="w-3.5 h-3.5" />
+                  همه محصولات
+                </Link>
+                {categories.map((c) => (
+                  <div key={c.id} className="group relative">
+                    <Link
+                      href={`/products?category=${c.slug}`}
+                      className="px-3 py-1.5 t-btn font-semibold opacity-80 hover:opacity-100 transition block"
+                    >
+                      {c.name}
+                    </Link>
+                    {c.children.length > 0 && (
+                      <div className="absolute right-0 top-full pt-1.5 hidden group-hover:block z-50">
+                        <div
+                          className="border shadow-lg py-2 min-w-52"
+                          style={{
+                            backgroundColor: "var(--surface)",
+                            borderColor: "var(--border-color)",
+                            borderRadius: "var(--radius-card)",
+                          }}
+                        >
+                          {c.children.map((sub) => (
+                            <Link
+                              key={sub.id}
+                              href={`/products?category=${sub.slug}`}
+                              className="block px-4 py-2 text-xs font-semibold t-muted hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+                            >
+                              {sub.name}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-4 text-xs font-semibold opacity-80 shrink-0">
+                <Link href="/track-order" className="inline-flex items-center gap-1.5 hover:opacity-100 transition">
+                  <TruckIcon className="w-3.5 h-3.5" />
+                  پیگیری سفارش
+                </Link>
+                <Link href="/contact" className="hover:opacity-100 transition">
+                  تماس با ما
+                </Link>
+              </div>
+            </nav>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -34,7 +34,7 @@ export default async function Footer() {
 
   return (
     <footer
-      className="mt-20 border-t border-white/10"
+      className="mt-20 pb-24 md:pb-0 border-t border-white/10"
       style={{ backgroundColor: "var(--footer-bg)", color: "var(--footer-ink)" }}
     >
       <div className="t-container py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">

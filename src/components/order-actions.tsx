@@ -59,7 +59,7 @@ export default function OrderActions({
         {status === "PENDING" && (
           <Link
             href={`/payment/${orderId}`}
-            className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
+            className="inline-flex items-center gap-1.5 t-brand-bg text-xs font-bold px-4 py-2.5 t-btn transition"
           >
             <CreditCardIcon className="w-4 h-4" />
             پرداخت آنلاین
@@ -70,7 +70,7 @@ export default function OrderActions({
           type="button"
           onClick={handleReorder}
           disabled={pending}
-          className="inline-flex items-center gap-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 border t-border t-surface hover:bg-[var(--surface-alt)] t-ink text-xs font-bold px-3.5 py-2.5 t-btn transition disabled:opacity-50"
         >
           <RepeatIcon className="w-4 h-4" />
           سفارش مجدد
@@ -81,7 +81,7 @@ export default function OrderActions({
             type="button"
             onClick={() => setCancelOpen(true)}
             disabled={pending}
-            className="inline-flex items-center gap-1.5 border border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold px-3.5 py-2.5 rounded-xl transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 border border-rose-500/30 hover:bg-rose-500/10 text-rose-600 text-xs font-bold px-3.5 py-2.5 t-btn transition disabled:opacity-50"
           >
             <BanIcon className="w-4 h-4" />
             لغو سفارش
@@ -90,38 +90,41 @@ export default function OrderActions({
       </div>
 
       {cancelOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setCancelOpen(false)}>
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setCancelOpen(false)}
+        >
           <form
             onSubmit={handleCancel}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl border border-slate-200 p-6 w-full max-w-md space-y-4 shadow-xl animate-fade-in"
+            className="t-card p-6 w-full max-w-md space-y-4 shadow-xl animate-fade-in"
           >
-            <h3 className="font-black text-slate-900 text-base">تأیید لغو سفارش</h3>
-            <p className="text-xs text-slate-600 leading-6">
+            <h3 className="font-black t-ink text-base">تأیید لغو سفارش</h3>
+            <p className="text-xs t-muted leading-6">
               آیا از لغو این سفارش مطمئن هستید؟ این عملیات قابل بازگشت نیست.
             </p>
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">دلیل لغو (اختیاری)</label>
+              <label className="block text-xs font-bold t-muted mb-1.5">دلیل لغو (اختیاری)</label>
               <textarea
                 rows={3}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="مثلاً: انصراف از خرید، تغییر آدرس..."
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+                className="w-full t-btn border t-border t-surface t-ink p-3 text-sm"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setCancelOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                className="px-4 py-2 t-btn border t-border text-xs font-bold t-muted hover:text-[var(--ink)]"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={pending}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50"
+                className="px-4 py-2 t-btn bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
               >
                 {pending ? "در حال لغو..." : "بله، سفارش لغو شود"}
               </button>

@@ -37,40 +37,46 @@ export function NewTicketForm({
     });
   };
 
+  const inputCls = "w-full h-11 px-3.5 t-btn border t-border t-surface t-ink text-sm transition";
+
   return (
     <div>
       {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
-        >
+        <button type="button" onClick={() => setOpen(true)} className="t-cta-btn t-cta-primary text-xs">
           <PlusIcon className="w-4 h-4" />
           ثبت تیکت جدید
         </button>
       ) : (
-        <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-indigo-200 p-5 sm:p-6 space-y-4 shadow-sm animate-fade-in">
+        <form
+          onSubmit={handleSubmit}
+          className="t-card p-5 sm:p-6 space-y-4 shadow-sm animate-fade-in"
+          style={{ borderColor: "var(--brand)" }}
+        >
           <div className="flex items-center justify-between">
-            <h2 className="font-black text-slate-900 text-sm">ارسال تیکت پشتیبانی جدید</h2>
-            <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">
+            <h2 className="font-black t-ink text-sm">ارسال تیکت پشتیبانی جدید</h2>
+            <button type="button" onClick={() => setOpen(false)} className="text-xs t-muted hover:text-[var(--ink)]">
               بستن ✕
             </button>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">موضوع تیکت *</label>
+              <label className="block text-xs font-bold t-muted mb-1.5">موضوع تیکت *</label>
               <input
                 name="subject"
                 required
                 placeholder="مثلاً: پیگیری زمان ارسال سفارش"
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">دپارتمان</label>
-              <select name="department" defaultValue={defaultOrderId ? "ORDER" : "OTHER"} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white">
+              <label className="block text-xs font-bold t-muted mb-1.5">دپارتمان</label>
+              <select
+                name="department"
+                defaultValue={defaultOrderId ? "ORDER" : "OTHER"}
+                className={inputCls}
+              >
                 <option value="ORDER">پیگیری سفارش</option>
                 <option value="PAYMENT">پرداخت و مالی</option>
                 <option value="TECHNICAL">پشتیبانی فنی</option>
@@ -79,8 +85,8 @@ export function NewTicketForm({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">اولویت</label>
-              <select name="priority" defaultValue="NORMAL" className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white">
+              <label className="block text-xs font-bold t-muted mb-1.5">اولویت</label>
+              <select name="priority" defaultValue="NORMAL" className={inputCls}>
                 <option value="LOW">کم</option>
                 <option value="NORMAL">عادی</option>
                 <option value="HIGH">فوری</option>
@@ -89,8 +95,8 @@ export function NewTicketForm({
 
             {orders.length > 0 && (
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">مرتبط با سفارش (اختیاری)</label>
-                <select name="orderId" defaultValue={defaultOrderId} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white">
+                <label className="block text-xs font-bold t-muted mb-1.5">مرتبط با سفارش (اختیاری)</label>
+                <select name="orderId" defaultValue={defaultOrderId} className={inputCls}>
                   <option value="">بدون ارتباط با سفارش خاص</option>
                   {orders.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -102,25 +108,29 @@ export function NewTicketForm({
             )}
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">متن پیام *</label>
+              <label className="block text-xs font-bold t-muted mb-1.5">متن پیام *</label>
               <textarea
                 name="message"
                 required
                 rows={4}
                 placeholder="توضیحات کامل درخواست یا مشکل خود را بنویسید..."
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+                className="w-full t-btn border t-border t-surface t-ink p-3 text-sm"
               />
             </div>
           </div>
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="px-4 py-2 t-btn border t-border text-xs font-bold t-muted hover:text-[var(--ink)]"
+            >
               انصراف
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+              className="px-5 py-2 t-btn t-brand-bg text-xs font-bold disabled:opacity-50"
             >
               {pending ? "در حال ارسال..." : "ارسال تیکت"}
             </button>
@@ -162,9 +172,9 @@ export function TicketReplyBox({ ticketId, status }: { ticketId: string; status:
   };
 
   return (
-    <form onSubmit={handleReply} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+    <form onSubmit={handleReply} className="t-card p-5 space-y-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-black text-slate-800">
+        <label className="text-xs font-black t-ink">
           {status === "CLOSED" ? "ارسال پیام جدید (تیکت دوباره باز می‌شود)" : "ارسال پاسخ جدید"}
         </label>
         {status !== "CLOSED" && (
@@ -172,7 +182,7 @@ export function TicketReplyBox({ ticketId, status }: { ticketId: string; status:
             type="button"
             disabled={pending}
             onClick={handleClose}
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-red-600"
+            className="inline-flex items-center gap-1 text-xs font-bold t-muted hover:text-rose-600 transition"
           >
             <BanIcon className="w-3.5 h-3.5" />
             بستن تیکت
@@ -185,13 +195,13 @@ export function TicketReplyBox({ ticketId, status }: { ticketId: string; status:
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         placeholder="پیام خود را بنویسید..."
-        className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+        className="w-full t-btn border t-border t-surface t-ink p-3 text-sm"
       />
       <div className="flex justify-end">
         <button
           type="submit"
           disabled={pending}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl disabled:opacity-50"
+          className="t-brand-bg text-xs font-bold px-5 py-2.5 t-btn disabled:opacity-50 transition"
         >
           {pending ? "در حال ارسال..." : "ارسال پیام"}
         </button>

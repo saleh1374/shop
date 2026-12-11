@@ -40,25 +40,31 @@ export default function CartCoupon({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 mt-5">
+    <div className="t-card p-5">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-black text-sm text-slate-800 flex items-center gap-2">
-          <TagIcon className="w-4 h-4 text-indigo-600" /> کد تخفیف
+        <h2 className="font-black text-sm t-ink flex items-center gap-2">
+          <TagIcon className="w-4 h-4 t-brand-text" /> کد تخفیف
         </h2>
         {initialCode && (
           <button
             type="button"
             onClick={clear}
             disabled={pending}
-            className="flex items-center gap-1 text-xs font-bold text-red-500 hover:text-red-700 transition"
+            className="flex items-center gap-1 text-xs font-bold text-rose-600 hover:opacity-80 transition"
           >
-            <XIcon className="w-3.5 h-3.5" /> حذف
+            <XIcon className="w-3.5 h-3.5" /> حذف کد
           </button>
         )}
       </div>
 
       {initialCode ? (
-        <div className={`text-sm font-bold ${discountAmount > 0 ? "text-emerald-600" : "text-red-600"}`}>
+        <div
+          className={`text-sm font-bold p-3 t-btn ${
+            discountAmount > 0
+              ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/25"
+              : "bg-rose-500/10 text-rose-600 border border-rose-500/25"
+          }`}
+        >
           {discountAmount > 0
             ? `کد ${initialCode} اعمال شد: ${toToman(discountAmount)} تخفیف`
             : msg || "این کد روی سبد فعلی قابل اعمال نیست"}
@@ -67,21 +73,22 @@ export default function CartCoupon({
         <div className="flex gap-2">
           <input
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="کد تخفیف خود را وارد کنید"
-            className="flex-1 h-11 rounded-xl border border-slate-200 px-3 text-sm bg-white transition"
+            dir="ltr"
+            className="flex-1 h-11 t-btn border t-border t-surface t-ink px-3.5 text-sm font-mono uppercase text-left transition"
           />
           <button
             type="button"
             onClick={apply}
             disabled={pending}
-            className="h-11 px-5 rounded-xl bg-slate-800 text-white text-sm font-bold hover:bg-slate-700 transition shrink-0 disabled:opacity-60"
+            className="h-11 px-5 t-btn t-brand-bg text-sm font-bold transition shrink-0 disabled:opacity-60"
           >
-            اعمال
+            {pending ? "..." : "اعمال"}
           </button>
         </div>
       )}
-      {msg && !initialCode && <div className="text-sm text-red-600 mt-2">{msg}</div>}
+      {msg && !initialCode && <div className="text-xs font-bold text-rose-600 mt-2">{msg}</div>}
     </div>
   );
 }

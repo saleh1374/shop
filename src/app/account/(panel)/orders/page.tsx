@@ -73,8 +73,8 @@ export default async function AccountOrdersPage({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-black text-slate-900">سفارش‌های من</h1>
-          <p className="text-xs text-slate-500 mt-0.5">پیگیری وضعیت، پرداخت آنلاین، دانلود فاکتور و سفارش مجدد</p>
+          <h1 className="t-section-title t-ink">سفارش‌های من</h1>
+          <p className="text-xs t-muted mt-0.5">پیگیری وضعیت، پرداخت آنلاین، دانلود فاکتور و سفارش مجدد</p>
         </div>
         <form action="/account/orders" method="get" className="relative w-full sm:w-72">
           {activeStatus !== "ALL" && <input type="hidden" name="status" value={activeStatus} />}
@@ -82,9 +82,9 @@ export default async function AccountOrdersPage({
             name="q"
             defaultValue={q}
             placeholder="جستجو شماره سفارش یا نام کالا..."
-            className="w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 bg-white text-xs"
+            className="w-full h-10 pr-9 pl-3 t-btn border t-border t-surface t-ink text-xs"
           />
-          <SearchIcon className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+          <SearchIcon className="w-4 h-4 t-muted absolute right-3 top-1/2 -translate-y-1/2" />
         </form>
       </div>
 
@@ -98,12 +98,16 @@ export default async function AccountOrdersPage({
             <Link
               key={s}
               href={buildUrl({ status: s, page: 1 })}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-                active ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              className={`px-3.5 py-2 t-btn text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${
+                active ? "t-brand-bg border-transparent" : "t-surface t-border t-muted hover:text-[var(--ink)]"
               }`}
             >
               <span>{label}</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  active ? "bg-white/20" : "t-surface-alt t-ink"
+                }`}
+              >
                 {toFa(count)}
               </span>
             </Link>
@@ -112,10 +116,10 @@ export default async function AccountOrdersPage({
       </div>
 
       {orders.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
-          <BoxIcon className="w-12 h-12 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700">سفارشی با این فیلتر یافت نشد</div>
-          <Link href="/products" className="inline-block bg-indigo-600 text-white text-xs font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700">
+        <div className="t-card p-12 text-center space-y-3">
+          <BoxIcon className="w-12 h-12 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink">سفارشی با این فیلتر یافت نشد</div>
+          <Link href="/products" className="t-cta-btn t-cta-primary text-xs">
             مشاهده محصولات
           </Link>
         </div>
@@ -125,16 +129,16 @@ export default async function AccountOrdersPage({
             const st = orderStatusLabel(o.status);
             const totalQty = o.items.reduce((s, i) => s + i.quantity, 0);
             return (
-              <div key={o.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 hover:border-indigo-200 transition">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div key={o.id} className="t-card p-4 sm:p-5 hover:border-[var(--brand)] transition">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b t-border">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <Link href={`/account/orders/${o.id}`} className="font-black text-slate-900 text-sm hover:text-indigo-600">
+                    <Link href={`/account/orders/${o.id}`} className="font-black t-ink text-sm hover:opacity-75">
                       سفارش #{toFa(o.orderNumber)}
                     </Link>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.color}`}>{st.label}</span>
-                    <span className="text-xs text-slate-400">{formatDate(o.createdAt)}</span>
+                    <span className={`px-2.5 py-0.5 t-badge text-[11px] font-bold ${st.color}`}>{st.label}</span>
+                    <span className="text-xs t-muted">{formatDate(o.createdAt)}</span>
                   </div>
-                  <div className="font-black text-sm text-indigo-700">{toToman(o.total)}</div>
+                  <div className="font-black text-sm t-brand-text">{toToman(o.total)}</div>
                 </div>
 
                 <div className="py-3 flex flex-wrap items-center justify-between gap-3">
@@ -142,22 +146,26 @@ export default async function AccountOrdersPage({
                     {o.items.slice(0, 4).map((item) => {
                       const img = item.product?.images[0]?.url;
                       return (
-                        <div key={item.id} className="relative w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60" title={item.productName}>
+                        <div
+                          key={item.id}
+                          className="relative w-12 h-12 t-img-frame t-surface-alt overflow-hidden shrink-0 border t-border"
+                          title={item.productName}
+                        >
                           {img ? (
                             <Image src={img} alt={item.productName} fill className="object-cover" sizes="48px" />
                           ) : (
-                            <BoxIcon className="w-5 h-5 text-slate-400 m-3.5" />
+                            <BoxIcon className="w-5 h-5 t-muted m-3.5" />
                           )}
                         </div>
                       );
                     })}
                     {o.items.length > 4 && (
-                      <span className="text-xs font-bold text-slate-500 px-2">+{toFa(o.items.length - 4)} مورد</span>
+                      <span className="text-xs font-bold t-muted px-2">+{toFa(o.items.length - 4)} مورد</span>
                     )}
-                    <div className="text-xs text-slate-500 mr-1">
+                    <div className="text-xs t-muted mr-1">
                       {toFa(totalQty)} کالا
                       {o.trackingCode && (
-                        <span className="block text-indigo-600 font-bold mt-0.5" dir="ltr">
+                        <span className="block t-brand-text font-bold mt-0.5" dir="ltr">
                           رهگیری: {o.trackingCode}
                         </span>
                       )}
@@ -168,7 +176,7 @@ export default async function AccountOrdersPage({
                     {o.status === "PENDING" && (
                       <Link
                         href={`/payment/${o.id}`}
-                        className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
+                        className="inline-flex items-center gap-1 t-brand-bg text-xs font-bold px-3.5 py-2 t-btn transition"
                       >
                         <CreditCardIcon className="w-4 h-4" />
                         پرداخت آنلاین
@@ -176,14 +184,14 @@ export default async function AccountOrdersPage({
                     )}
                     <Link
                       href={`/invoice/${o.orderNumber}`}
-                      className="inline-flex items-center gap-1 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl transition"
+                      className="inline-flex items-center gap-1 border t-border t-surface hover:bg-[var(--surface-alt)] t-ink text-xs font-bold px-3 py-2 t-btn transition"
                     >
                       <InvoiceIcon className="w-4 h-4" />
                       فاکتور
                     </Link>
                     <Link
                       href={`/account/orders/${o.id}`}
-                      className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
+                      className="t-accent-soft text-xs font-bold px-3.5 py-2 t-btn hover:opacity-85 transition"
                     >
                       مشاهده جزئیات
                     </Link>
@@ -195,19 +203,18 @@ export default async function AccountOrdersPage({
         </div>
       )}
 
-      {/* صفحه‌بندی */}
       {pages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-2">
           {page > 1 && (
-            <Link href={buildUrl({ page: page - 1 })} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold hover:bg-slate-50">
+            <Link href={buildUrl({ page: page - 1 })} className="px-3.5 py-2 t-btn border t-border t-surface t-ink text-xs font-bold hover:opacity-80">
               قبلی
             </Link>
           )}
-          <span className="text-xs text-slate-500 font-bold px-2">
+          <span className="text-xs t-muted font-bold px-2">
             صفحه {toFa(page)} از {toFa(pages)}
           </span>
           {page < pages && (
-            <Link href={buildUrl({ page: page + 1 })} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold hover:bg-slate-50">
+            <Link href={buildUrl({ page: page + 1 })} className="px-3.5 py-2 t-btn border t-border t-surface t-ink text-xs font-bold hover:opacity-80">
               بعدی
             </Link>
           )}

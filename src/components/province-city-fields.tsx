@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IRAN_PROVINCES } from "@/lib/iran";
 
 const selectCls =
-  "w-full h-10 rounded-xl border border-slate-200 px-3 text-sm bg-white focus:border-indigo-400 focus:outline-none";
+  "w-full h-11 t-btn border t-border t-surface t-ink px-3 text-sm transition";
 
 export default function ProvinceCityFields({
   province = "",
@@ -19,16 +19,12 @@ export default function ProvinceCityFields({
   cityName?: string;
   onChange?: (province: string, city: string) => void;
 }) {
-  const [prov, setProv] = useState(province);
-  const [c, setC] = useState(city);
+  const isControlled = typeof onChange === "function";
+  const [localProv, setLocalProv] = useState(province);
+  const [localCity, setLocalCity] = useState(city);
 
-  useEffect(() => {
-    setProv(province);
-  }, [province]);
-
-  useEffect(() => {
-    setC(city);
-  }, [city]);
+  const prov = isControlled ? province : localProv;
+  const c = isControlled ? city : localCity;
 
   const entry = IRAN_PROVINCES.find((p) => p.name === prov);
   const cities = entry ? entry.cities : [];
@@ -37,16 +33,19 @@ export default function ProvinceCityFields({
   return (
     <>
       <div>
-        <label className="block text-xs font-bold text-slate-600 mb-1.5">استان *</label>
+        <label className="block text-xs font-bold t-muted mb-1.5">استان *</label>
         <select
           name={provinceName}
           value={prov}
           required
           className={selectCls}
           onChange={(e) => {
-            setProv(e.target.value);
-            setC("");
-            onChange?.(e.target.value, "");
+            const nextProv = e.target.value;
+            if (!isControlled) {
+              setLocalProv(nextProv);
+              setLocalCity("");
+            }
+            onChange?.(nextProv, "");
           }}
         >
           <option value="">انتخاب استان...</option>
@@ -58,16 +57,17 @@ export default function ProvinceCityFields({
         </select>
       </div>
       <div>
-        <label className="block text-xs font-bold text-slate-600 mb-1.5">شهر *</label>
+        <label className="block text-xs font-bold t-muted mb-1.5">شهر *</label>
         <select
           name={cityName}
           value={c}
           required
           disabled={!prov}
-          className={`${selectCls} disabled:bg-slate-50 disabled:text-slate-400`}
+          className={`${selectCls} disabled:opacity-50`}
           onChange={(e) => {
-            setC(e.target.value);
-            onChange?.(prov, e.target.value);
+            const nextCity = e.target.value;
+            if (!isControlled) setLocalCity(nextCity);
+            onChange?.(prov, nextCity);
           }}
         >
           <option value="">انتخاب شهر...</option>

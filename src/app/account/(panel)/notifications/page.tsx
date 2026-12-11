@@ -43,23 +43,26 @@ export default async function AccountNotificationsPage({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-black text-slate-900">
-            اعلان‌ها {unreadCount > 0 && <span className="text-sm text-indigo-600">({toFa(unreadCount)} خوانده‌نشده)</span>}
+          <h1 className="t-section-title t-ink">
+            اعلان‌ها{" "}
+            {unreadCount > 0 && (
+              <span className="text-sm t-brand-text font-bold">({toFa(unreadCount)} خوانده‌نشده)</span>
+            )}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">اطلاع‌رسانی‌های سفارش، تیکت پشتیبانی و تخفیف‌ها</p>
+          <p className="text-xs t-muted mt-0.5">اطلاع‌رسانی‌های سفارش، تیکت پشتیبانی و تخفیف‌ها</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {unreadCount > 0 && (
             <form action={markAllAction}>
-              <button className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+              <button className="t-brand-bg text-xs font-bold px-3.5 py-2 t-btn transition">
                 خواندن همه
               </button>
             </form>
           )}
           {readCount > 0 && (
             <form action={clearReadAction}>
-              <button className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+              <button className="border t-border t-surface hover:bg-[var(--surface-alt)] t-muted hover:text-[var(--ink)] text-xs font-bold px-3.5 py-2 t-btn transition">
                 پاک کردن خوانده‌شده‌ها
               </button>
             </form>
@@ -78,10 +81,10 @@ export default async function AccountNotificationsPage({
           <Link
             key={t.key}
             href={t.key === "ALL" ? "/account/notifications" : `/account/notifications?filter=${t.key}`}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+            className={`px-3.5 py-2 t-btn text-xs font-bold whitespace-nowrap transition border ${
               activeFilter === t.key
-                ? "bg-indigo-600 text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                ? "t-brand-bg border-transparent"
+                : "t-surface t-border t-muted hover:text-[var(--ink)]"
             }`}
           >
             {t.label}
@@ -90,9 +93,9 @@ export default async function AccountNotificationsPage({
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">
-          <BellIcon className="w-10 h-10 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">اعلانی در این بخش وجود ندارد</div>
+        <div className="t-card p-12 text-center space-y-2">
+          <BellIcon className="w-10 h-10 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink text-sm">اعلانی در این بخش وجود ندارد</div>
         </div>
       ) : (
         <div className="space-y-2.5">

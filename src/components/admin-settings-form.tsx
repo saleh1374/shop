@@ -12,12 +12,14 @@ export default function AdminSettingsForm({
   adminEmail,
   hasSmtpPass,
   hasGoogleSecret = false,
+  hasSmsApiKey = false,
   envGoogleClientId = "",
 }: {
   settings: Record<string, string>;
   adminEmail: string;
   hasSmtpPass: boolean;
   hasGoogleSecret?: boolean;
+  hasSmsApiKey?: boolean;
   envGoogleClientId?: string;
 }) {
   const router = useRouter();
@@ -311,6 +313,106 @@ export default function AdminSettingsForm({
             <input type="checkbox" name="maintenance_mode" defaultChecked={s("maintenance_mode", "false") === "true"} className="w-4 h-4 rounded accent-rose-600" />
             نمایش بنر حالت بروزرسانی فروشگاه
           </label>
+        </div>
+      </div>
+
+      {/* ورود و ثبت‌نام با شماره موبایل و پیامک یک‌بار مصرف (OTP) */}
+      <div id="sms-otp" className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-black text-slate-900 text-base">ورود و ثبت‌نام با شماره موبایل و رمز یک‌بار مصرف (OTP)</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              آماده اتصال به پنل‌های پیامکی ایرانی (کاوه‌نگار، ملی‌پیامک، SMS.ir و فرازاس‌ام‌اس/IPPanel) + حالت آزمایشی بدون نیاز به خرید پنل
+            </p>
+          </div>
+          <span
+            className={`text-[11px] font-bold px-3 py-1 rounded-full ${
+              s("otp_login_enabled", "true") !== "false"
+                ? hasSmsApiKey && s("otp_sandbox", "true") !== "true"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-indigo-100 text-indigo-800"
+                : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            {s("otp_login_enabled", "true") === "false"
+              ? "غیرفعال"
+              : s("otp_sandbox", "true") === "true"
+              ? "فعال (حالت آزمایشی)"
+              : hasSmsApiKey
+              ? "فعال و متصل به پیامک ✓"
+              : "در انتظار کلید API پیامک"}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-6">
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              name="otp_login_enabled"
+              defaultChecked={s("otp_login_enabled", "true") !== "false"}
+              className="w-4 h-4 rounded accent-indigo-600"
+            />
+            نمایش و فعال‌سازی ورود با شماره موبایل (کد تایید) در صفحه ورود
+          </label>
+          <label className="flex items-center gap-2 text-xs font-bold text-amber-700 cursor-pointer">
+            <input
+              type="checkbox"
+              name="otp_sandbox"
+              defaultChecked={s("otp_sandbox", "true") === "true"}
+              className="w-4 h-4 rounded accent-amber-600"
+            />
+            حالت آزمایشی (Sandbox — نمایش کد تایید روی صفحه برای تست قبل از خرید پنل پیامک)
+          </label>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">سرویس‌دهنده پیامک</label>
+            <select
+              name="sms_provider"
+              defaultValue={s("sms_provider", "sandbox")}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-sm font-bold"
+            >
+              <option value="sandbox">حالت آزمایشی (Sandbox)</option>
+              <option value="kavenegar">کاوه‌نگار (Kavenegar)</option>
+              <option value="smsir">اس‌ام‌اس دات آی‌آر (SMS.ir)</option>
+              <option value="melipayamak">ملی‌پیامک (Melipayamak)</option>
+              <option value="ippanel">فرازاس‌ام‌اس / IPPanel</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">
+              کلید API پنل پیامک{" "}
+              {hasSmsApiKey && <span className="text-emerald-600">(ثبت شده)</span>}
+            </label>
+            <input
+              name="sms_api_key"
+              type="password"
+              dir="ltr"
+              placeholder={hasSmsApiKey ? "••••••••••••" : "API Key"}
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">نام الگو / کد پترن (Pattern)</label>
+            <input
+              name="sms_template"
+              dir="ltr"
+              defaultValue={s("sms_template")}
+              placeholder="verify یا 123456"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1.5">شماره خط ارسال‌کننده (اختیاری)</label>
+            <input
+              name="sms_sender"
+              dir="ltr"
+              defaultValue={s("sms_sender")}
+              placeholder="+983000505"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm text-left font-mono"
+            />
+          </div>
         </div>
       </div>
 

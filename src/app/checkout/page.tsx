@@ -6,9 +6,27 @@ import { db } from "@/lib/db";
 import { applyDiscount } from "@/lib/discount";
 import { shippingFee } from "@/lib/shipping";
 import { getSettings, setting } from "@/lib/settings";
-import CheckoutForm from "@/components/checkout-form";
+import CheckoutForm, { type SavedAddress } from "@/components/checkout-form";
+import { toFa } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+function stripLocationPrefix(fullAddress: string, province?: string | null, city?: string | null): string {
+  let clean = fullAddress.trim();
+  const prefixes = [
+    province && city ? `${province}، ${city}،` : "",
+    province && city ? `${province}, ${city},` : "",
+    province ? `${province}،` : "",
+    city ? `${city}،` : "",
+  ].filter(Boolean);
+
+  for (const pre of prefixes) {
+    if (clean.startsWith(pre)) {
+      clean = clean.slice(pre.length).trim();
+    }
+  }
+  return clean;
+}
 
 export default async function CheckoutPage() {
   const [{ items, subtotal }, user, s] = await Promise.all([getCart(), getCurrentUser(), getSettings()]);
@@ -23,10 +41,74 @@ export default async function CheckoutPage() {
   const ship = await shippingFee(subtotal);
   const codEnabled = setting(s, "cod_enabled", "false") === "true";
 
-  const addresses = await db.address.findMany({
-    where: { userId: user.id },
-    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-  });
+  // واکشی هم‌زمان آدرس‌های دفترچه آدرس + آدرس‌های استفاده‌شده در خریدهای قبلی مشتری
+  const [savedAddresses, previousOrders] = await Promise.all([
+    db.address.findMany({
+      where: { userId: user.id },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    }),
+    db.order.findMany({
+      where: { userId: user.id, address: { not: null } },
+      select: {
+        id: true,
+        orderNumber: true,
+        customerName: true,
+        customerPhone: true,
+        province: true,
+        city: true,
+        address: true,
+        postalCode: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
+  ]);
+
+  const normKey = (prov: string, city: string, addr: string) =>
+    `${prov}|${city}|${addr}`.replace(/\s+/g, " ").trim().toLowerCase();
+
+  const seen = new Set<string>();
+  const combinedAddresses: SavedAddress[] = [];
+
+  for (const a of savedAddresses) {
+    const key = normKey(a.province, a.city, a.address);
+    seen.add(key);
+    combinedAddresses.push({
+      id: a.id,
+      title: a.title,
+      receiverName: a.receiverName,
+      receiverPhone: a.receiverPhone,
+      province: a.province,
+      city: a.city,
+      address: a.address,
+      postalCode: a.postalCode,
+      isDefault: a.isDefault,
+      source: "saved",
+    });
+  }
+
+  for (const o of previousOrders) {
+    if (!o.address) continue;
+    const prov = o.province ?? "";
+    const city = o.city ?? "";
+    const street = stripLocationPrefix(o.address, prov, city);
+    if (!street) continue;
+    const key = normKey(prov, city, street);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combinedAddresses.push({
+      id: `order:${o.id}`,
+      title: `آدرس سفارش #${toFa(o.orderNumber)}`,
+      receiverName: o.customerName,
+      receiverPhone: o.customerPhone,
+      province: prov,
+      city,
+      address: street,
+      postalCode: o.postalCode,
+      isDefault: false,
+      source: "previous_order",
+    });
+  }
 
   const summaryItems = items.map((item) => ({
     id: item.id,
@@ -36,14 +118,26 @@ export default async function CheckoutPage() {
     price: cartItemPrice(item.product),
   }));
 
+  const safeUserEmail = user.email.endsWith("@phone.local") ? "" : user.email;
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-black text-slate-800 mb-6">تسویه حساب</h1>
+    <div className="t-container py-8 space-y-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h1 className="t-section-title t-ink">تسویه حساب و انتخاب آدرس</h1>
+        <div className="flex items-center gap-2 text-xs font-bold">
+          <span className="px-3 py-1.5 t-btn t-accent-soft">۱. سبد خرید ✓</span>
+          <span className="t-muted">←</span>
+          <span className="px-3 py-1.5 t-btn t-brand-bg">۲. آدرس و تسویه</span>
+          <span className="t-muted">←</span>
+          <span className="px-3 py-1.5 t-btn t-surface border t-border t-muted">۳. پرداخت</span>
+        </div>
+      </div>
+
       <CheckoutForm
         subtotal={subtotal}
         items={summaryItems}
-        user={user}
-        addresses={addresses}
+        user={{ name: user.name, email: safeUserEmail, phone: user.phone }}
+        addresses={combinedAddresses}
         initialCode={couponCode}
         initialDiscount={initialDiscount}
         initialDescription={initialDescription}

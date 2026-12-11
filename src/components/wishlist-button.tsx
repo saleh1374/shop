@@ -42,8 +42,8 @@ export default function WishlistButton({
 
   const cls =
     size === "sm"
-      ? "w-8 h-8 rounded-full"
-      : "w-10 h-10 rounded-xl border border-slate-200";
+      ? "w-9 h-9 rounded-full shadow-xs"
+      : "w-11 h-11 t-btn border t-border";
 
   return (
     <button

@@ -22,14 +22,14 @@ export default async function AccountCouponsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-black text-slate-900">کدهای تخفیف فعال</h1>
-        <p className="text-xs text-slate-500 mt-0.5">کد مورد نظر را کپی کنید و در سبد خرید یا تسویه‌حساب وارد نمایید</p>
+        <h1 className="t-section-title t-ink">کدهای تخفیف فعال</h1>
+        <p className="text-xs t-muted mt-0.5">کد مورد نظر را کپی کنید و در سبد خرید یا تسویه‌حساب وارد نمایید</p>
       </div>
 
       {validCoupons.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">
-          <TagIcon className="w-10 h-10 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">در حال حاضر کد تخفیف فعالی وجود ندارد</div>
+        <div className="t-card p-12 text-center space-y-2">
+          <TagIcon className="w-10 h-10 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink text-sm">در حال حاضر کد تخفیف فعالی وجود ندارد</div>
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 gap-4">

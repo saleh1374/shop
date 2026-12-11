@@ -41,8 +41,8 @@ export default async function AccountTicketsPage({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-black text-slate-900">تیکت‌های پشتیبانی</h1>
-          <p className="text-xs text-slate-500 mt-0.5">گفتگوی مستقیم با تیم پشتیبانی درباره سفارش‌ها و سوالات شما</p>
+          <h1 className="t-section-title t-ink">تیکت‌های پشتیبانی</h1>
+          <p className="text-xs t-muted mt-0.5">گفتگوی مستقیم با تیم پشتیبانی درباره سفارش‌ها و سوالات شما</p>
         </div>
       </div>
 
@@ -58,10 +58,10 @@ export default async function AccountTicketsPage({
           <Link
             key={t.key}
             href={t.key === "ALL" ? "/account/tickets" : `/account/tickets?status=${t.key}`}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+            className={`px-3.5 py-2 t-btn text-xs font-bold whitespace-nowrap transition border ${
               activeStatus === t.key
-                ? "bg-indigo-600 text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                ? "t-brand-bg border-transparent"
+                : "t-surface t-border t-muted hover:text-[var(--ink)]"
             }`}
           >
             {t.label}
@@ -70,10 +70,10 @@ export default async function AccountTicketsPage({
       </div>
 
       {tickets.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">
-          <TicketIcon className="w-10 h-10 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">تیکتی یافت نشد</div>
-          <p className="text-xs text-slate-500">اگر سوال یا مشکلی دارید، از دکمه «ثبت تیکت جدید» استفاده کنید.</p>
+        <div className="t-card p-12 text-center space-y-2">
+          <TicketIcon className="w-10 h-10 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink text-sm">تیکتی یافت نشد</div>
+          <p className="text-xs t-muted">اگر سوال یا مشکلی دارید، از دکمه «ثبت تیکت جدید» استفاده کنید.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -84,23 +84,25 @@ export default async function AccountTicketsPage({
               <Link
                 key={tk.id}
                 href={`/account/tickets/${tk.id}`}
-                className="block bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 hover:border-indigo-300 transition"
+                className="block t-card p-4 sm:p-5 hover:border-[var(--brand)] transition"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-bold text-indigo-600" dir="ltr">#{tk.ticketNumber}</span>
-                    <span className="font-black text-sm text-slate-900">{tk.subject}</span>
+                    <span className="font-mono text-xs font-bold t-brand-text" dir="ltr">
+                      #{tk.ticketNumber}
+                    </span>
+                    <span className="font-black text-sm t-ink">{tk.subject}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${pr.color}`}>{pr.label}</span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.color}`}>{st.label}</span>
+                    <span className={`px-2 py-0.5 t-badge text-[11px] font-bold ${pr.color}`}>{pr.label}</span>
+                    <span className={`px-2.5 py-0.5 t-badge text-[11px] font-bold ${st.color}`}>{st.label}</span>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-2">
+                <div className="flex flex-wrap items-center gap-3 text-xs t-muted mt-2">
                   <span>بخش: {TICKET_DEPARTMENT[tk.department] ?? tk.department}</span>
                   {tk.order && <span>سفارش #{toFa(tk.order.orderNumber)}</span>}
                   <span>{toFa(tk._count.messages)} پیام</span>
-                  <span className="mr-auto text-[11px] text-slate-400">آخرین بروزرسانی: {formatDateTime(tk.updatedAt)}</span>
+                  <span className="mr-auto text-[11px] opacity-80">آخرین بروزرسانی: {formatDateTime(tk.updatedAt)}</span>
                 </div>
               </Link>
             );

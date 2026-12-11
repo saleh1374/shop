@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -21,6 +22,7 @@ import { notify, notifyAdmins } from "@/lib/notify";
 import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { toEnDigits, safeRedirectPath } from "@/lib/format";
+import { normalizeIranPhone, isValidIranPhone, sendOtpSms, resolveSmsConfig } from "@/lib/sms";
 import type { TicketDepartment, TicketPriority } from "@/generated/prisma/enums";
 
 // محدودیت تلاش ورود
@@ -285,20 +287,25 @@ export async function submitProductQuestion(productId: string, question: string)
 // ---------------- احراز هویت ----------------
 
 export async function registerUser(formData: FormData) {
-  const name = String(formData.get("name") ?? "").trim();
+  const rawName = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!checkRateLimit("register", email || "anon", 5, 300_000)) {
     return { error: "تعداد تلاش‌های ثبت‌نام زیاد است. لطفاً ۵ دقیقه صبر کنید." };
   }
-  const phone = toEnDigits(String(formData.get("phone") ?? "").trim());
+  const rawPhone = String(formData.get("phone") ?? "").trim();
+  const phone = rawPhone ? normalizeIranPhone(rawPhone) : "";
   const password = String(formData.get("password") ?? "");
-  const confirmPassword = String(formData.get("confirmPassword") ?? password);
+  const confirmRaw = formData.get("confirmPassword");
+  const confirmPassword = confirmRaw !== null && String(confirmRaw) !== "" ? String(confirmRaw) : password;
   const nextPath = safeRedirectPath(String(formData.get("next") ?? ""), "/account");
+
+  const fallbackName = email.includes("@") ? email.split("@")[0].replace(/[._-]+/g, " ").trim().slice(0, 60) : "";
+  const name = rawName.length >= 2 ? rawName : fallbackName.length >= 2 ? fallbackName : "کاربر فروشگاه";
 
   const schema = z.object({
     name: z.string().min(2, "نام حداقل ۲ حرف باشد"),
     email: z.string().email("ایمیل معتبر نیست"),
-    phone: z.string().regex(/^09\d{9}$/, "شماره موبایل معتبر نیست (مثال: 09121234567)"),
+    phone: z.string().regex(/^09\d{9}$/, "شماره موبایل معتبر نیست (مثال: 09121234567)").optional().or(z.literal("")),
     password: z.string().min(6, "رمز عبور حداقل ۶ حرف باشد"),
   });
   const parsed = schema.safeParse({ name, email, phone, password });
@@ -306,13 +313,18 @@ export async function registerUser(formData: FormData) {
   if (password !== confirmPassword) return { error: "تکرار رمز عبور مطابقت ندارد" };
 
   const existing = await db.user.findUnique({ where: { email } });
-  if (existing) return { error: "این ایمیل قبلاً ثبت شده است" };
+  if (existing) return { error: "این ایمیل قبلاً ثبت شده است. می‌توانید وارد حساب خود شوید." };
+
+  if (phone) {
+    const existingPhone = await db.user.findFirst({ where: { phone } });
+    if (existingPhone) return { error: "این شماره موبایل قبلاً در حساب دیگری ثبت شده است" };
+  }
 
   const user = await db.user.create({
     data: {
-      name,
-      email,
-      phone,
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: phone || null,
       password: await bcrypt.hash(password, 10),
     },
   });
@@ -324,18 +336,25 @@ export async function registerUser(formData: FormData) {
 }
 
 export async function loginUser(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const rawIdentifier = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const nextPath = safeRedirectPath(String(formData.get("next") ?? ""), "/account");
 
-  if (!email || !password) return { error: "ایمیل و رمز عبور را وارد کنید" };
+  if (!rawIdentifier || !password) return { error: "ایمیل یا شماره موبایل و رمز عبور را وارد کنید" };
 
-  const state = await getLoginState(email);
+  const normalizedPhone = normalizeIranPhone(rawIdentifier);
+  const isPhone = isValidIranPhone(normalizedPhone);
+  const identifierKey = isPhone ? normalizedPhone : rawIdentifier.toLowerCase();
+
+  const state = await getLoginState(identifierKey);
   if (state.lockedUntil > Date.now()) {
     return { error: "تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید." };
   }
 
-  const user = await db.user.findUnique({ where: { email } });
+  const user = isPhone
+    ? await db.user.findFirst({ where: { phone: normalizedPhone } })
+    : await db.user.findUnique({ where: { email: identifierKey } });
+
   if (user && !user.password && user.googleId) {
     return { error: "این حساب با گوگل ایجاد شده است. لطفاً با دکمه ورود با گوگل وارد شوید." };
   }
@@ -343,18 +362,18 @@ export async function loginUser(formData: FormData) {
   if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
     const count = state.count + 1;
     if (count >= LOGIN_MAX_ATTEMPTS) {
-      await setLoginState(email, { count: 0, lockedUntil: Date.now() + LOGIN_LOCK_MS });
+      await setLoginState(identifierKey, { count: 0, lockedUntil: Date.now() + LOGIN_LOCK_MS });
       return { error: "تلاش‌های ناموفق زیاد بود. لطفاً ۵ دقیقه دیگر دوباره امتحان کنید." };
     }
-    await setLoginState(email, { count, lockedUntil: 0 });
-    return { error: "ایمیل یا رمز عبور اشتباه است" };
+    await setLoginState(identifierKey, { count, lockedUntil: 0 });
+    return { error: "ایمیل / شماره موبایل یا رمز عبور اشتباه است" };
   }
 
   if (user.isBanned) {
     return { error: "حساب کاربری شما مسدود شده است. لطفاً با پشتیبانی تماس بگیرید." };
   }
 
-  await setLoginState(email, { count: 0, lockedUntil: 0 });
+  await setLoginState(identifierKey, { count: 0, lockedUntil: 0 });
   await mergeGuestCartToUser(user.id);
   await createSession(user.id, user.role, user.tokenVersion);
   redirect(nextPath);
@@ -363,6 +382,185 @@ export async function loginUser(formData: FormData) {
 export async function logoutUser() {
   await destroySession();
   redirect("/");
+}
+
+// ---------------- ورود و ثبت‌نام با موبایل و رمز یک‌بار مصرف (OTP) ----------------
+
+const OTP_TTL_MS = 3 * 60_000; // ۳ دقیقه اعتبار
+const OTP_COOLDOWN_MS = 60_000; // ۶۰ ثانیه فاصله ارسال مجدد
+const OTP_MAX_ATTEMPTS = 5;
+
+function hashOtpCode(phone: string, code: string): string {
+  const secret = process.env.AUTH_SECRET || "fallback-otp-secret";
+  return createHmac("sha256", secret).update(`${phone}:${code}`).digest("hex");
+}
+
+type StoredOtp = {
+  hash: string;
+  expiresAt: number;
+  sentAt: number;
+  attempts: number;
+};
+
+export async function requestPhoneOtp(phoneRaw: string): Promise<{
+  ok?: boolean;
+  error?: string;
+  cooldownSeconds?: number;
+  isNewUser?: boolean;
+  sandboxCode?: string;
+}> {
+  const phone = normalizeIranPhone(phoneRaw ?? "");
+  if (!isValidIranPhone(phone)) {
+    return { error: "شماره موبایل معتبر نیست (مثال: 09121234567)" };
+  }
+
+  const s = await getSettings();
+  const smsCfg = resolveSmsConfig(s);
+  if (!smsCfg.otpEnabled) {
+    return { error: "ورود با شماره موبایل در حال حاضر غیرفعال است. لطفاً با ایمیل وارد شوید." };
+  }
+  if (!smsCfg.ready) {
+    return { error: "سرویس پیامک هنوز توسط مدیر سایت پیکربندی نشده است. لطفاً با ایمیل وارد شوید." };
+  }
+
+  if (!checkRateLimit("otp_send", phone, 5, 15 * 60_000)) {
+    return { error: "تعداد درخواست کد تایید زیاد است. لطفاً ۱۵ دقیقه دیگر دوباره امتحان کنید." };
+  }
+
+  const otpKey = `otp_code:${phone}`;
+  const existingRow = await db.setting.findUnique({ where: { key: otpKey } });
+  if (existingRow) {
+    try {
+      const prev = JSON.parse(existingRow.value) as StoredOtp;
+      const elapsed = Date.now() - (prev.sentAt || 0);
+      if (elapsed < OTP_COOLDOWN_MS) {
+        const waitSec = Math.ceil((OTP_COOLDOWN_MS - elapsed) / 1000);
+        return {
+          error: `لطفاً ${waitSec} ثانیه صبر کنید و سپس دوباره درخواست کد دهید.`,
+          cooldownSeconds: waitSec,
+        };
+      }
+    } catch {
+      // ignore corrupted record
+    }
+  }
+
+  const existingUser = await db.user.findFirst({
+    where: { phone },
+    select: { id: true, isBanned: true },
+  });
+  if (existingUser?.isBanned) {
+    return { error: "حساب کاربری مرتبط با این شماره مسدود شده است. با پشتیبانی تماس بگیرید." };
+  }
+
+  const code = String(randomInt(100000, 1000000));
+  const payload: StoredOtp = {
+    hash: hashOtpCode(phone, code),
+    expiresAt: Date.now() + OTP_TTL_MS,
+    sentAt: Date.now(),
+    attempts: 0,
+  };
+
+  await db.setting.upsert({
+    where: { key: otpKey },
+    update: { value: JSON.stringify(payload) },
+    create: { key: otpKey, value: JSON.stringify(payload) },
+  });
+
+  const sent = await sendOtpSms(phone, code, s);
+  if (!sent.ok) {
+    await db.setting.deleteMany({ where: { key: otpKey } });
+    return { error: sent.error };
+  }
+
+  return {
+    ok: true,
+    cooldownSeconds: 60,
+    isNewUser: !existingUser,
+    ...(sent.sandboxCode ? { sandboxCode: sent.sandboxCode } : {}),
+  };
+}
+
+export async function verifyPhoneOtp(
+  phoneRaw: string,
+  codeRaw: string,
+  nextPathRaw = "/account",
+  nameRaw = ""
+): Promise<{ error?: string }> {
+  const phone = normalizeIranPhone(phoneRaw ?? "");
+  const code = toEnDigits(codeRaw ?? "").replace(/\D/g, "").trim();
+  const nextPath = safeRedirectPath(nextPathRaw, "/account");
+
+  if (!isValidIranPhone(phone)) return { error: "شماره موبایل معتبر نیست" };
+  if (!/^\d{6}$/.test(code)) return { error: "کد تایید باید ۶ رقم باشد" };
+
+  const otpKey = `otp_code:${phone}`;
+  const row = await db.setting.findUnique({ where: { key: otpKey } });
+  if (!row) return { error: "کد تایید منقضی شده یا وجود ندارد. دوباره درخواست کد دهید." };
+
+  let stored: StoredOtp;
+  try {
+    stored = JSON.parse(row.value) as StoredOtp;
+  } catch {
+    await db.setting.deleteMany({ where: { key: otpKey } });
+    return { error: "کد تایید نامعتبر است. دوباره درخواست دهید." };
+  }
+
+  if (Date.now() > stored.expiresAt) {
+    await db.setting.deleteMany({ where: { key: otpKey } });
+    return { error: "مهلت استفاده از کد تایید به پایان رسیده است. کد جدید دریافت کنید." };
+  }
+
+  if (stored.attempts >= OTP_MAX_ATTEMPTS) {
+    await db.setting.deleteMany({ where: { key: otpKey } });
+    return { error: "تعداد تلاش‌های اشتباه بیش از حد مجاز بود. لطفاً کد جدید دریافت کنید." };
+  }
+
+  const candidateHash = hashOtpCode(phone, code);
+  const a = Buffer.from(candidateHash, "hex");
+  const b = Buffer.from(stored.hash, "hex");
+  const match = a.length === b.length && timingSafeEqual(a, b);
+
+  if (!match) {
+    stored.attempts += 1;
+    await db.setting.update({ where: { key: otpKey }, data: { value: JSON.stringify(stored) } });
+    return { error: "کد تایید واردشده اشتباه است" };
+  }
+
+  // حذف فوری کد مصرف‌شده (یک‌بار مصرف)
+  await db.setting.deleteMany({ where: { key: otpKey } });
+
+  let user = await db.user.findFirst({ where: { phone } });
+
+  if (user) {
+    if (user.isBanned) {
+      return { error: "حساب کاربری شما مسدود شده است. لطفاً با پشتیبانی تماس بگیرید." };
+    }
+  } else {
+    const cleanName = nameRaw.trim().length >= 2 ? nameRaw.trim().slice(0, 80) : `کاربر ${phone.slice(-4)}`;
+    const syntheticEmail = `u_${phone}@phone.local`;
+    // در صورت تداخل بسیار نادر با ایمیل، یک پسوند اضافه می‌کنیم
+    const emailTaken = await db.user.findUnique({ where: { email: syntheticEmail }, select: { id: true } });
+    const finalEmail = emailTaken ? `u_${phone}_${Date.now()}@phone.local` : syntheticEmail;
+
+    user = await db.user.create({
+      data: {
+        name: cleanName,
+        email: finalEmail,
+        phone,
+      },
+    });
+    await notify(
+      user.id,
+      "خوش آمدید 👋",
+      "حساب کاربری شما با شماره موبایل ساخته شد. از تجربه خرید سریع لذت ببرید!",
+      "WELCOME"
+    );
+  }
+
+  await mergeGuestCartToUser(user.id);
+  await createSession(user.id, user.role, user.tokenVersion);
+  redirect(nextPath);
 }
 
 // ---------------- سفارش ----------------
@@ -375,6 +573,9 @@ export type OrderInput = {
   city?: string;
   postalCode?: string;
   address: string;
+  streetAddress?: string;
+  addressTitle?: string;
+  saveAddress?: boolean;
   note: string;
   discountCode: string;
   paymentMethod: "online" | "cod";
@@ -396,7 +597,7 @@ export async function createOrder(input: OrderInput) {
 
   const normalizedInput = {
     ...input,
-    phone: toEnDigits(input.phone ?? "").trim(),
+    phone: normalizeIranPhone(input.phone ?? ""),
     postalCode: toEnDigits(input.postalCode ?? "").trim(),
   };
 
@@ -408,6 +609,9 @@ export async function createOrder(input: OrderInput) {
     city: z.string().optional().or(z.literal("")),
     postalCode: z.string().regex(/^\d{10}$/, "کد پستی باید ۱۰ رقم باشد").optional().or(z.literal("")),
     address: z.string().trim().min(5, "آدرس کامل تحویل را وارد کنید"),
+    streetAddress: z.string().trim().optional().or(z.literal("")),
+    addressTitle: z.string().trim().max(40).optional().or(z.literal("")),
+    saveAddress: z.boolean().optional(),
     note: z.string().max(500).optional().or(z.literal("")),
     discountCode: z.string().max(50).optional().or(z.literal("")),
     paymentMethod: z.enum(["online", "cod"]),
@@ -525,6 +729,56 @@ export async function createOrder(input: OrderInput) {
     });
   } catch (e) {
     return { error: (e as Error).message || "خطا در ثبت سفارش" };
+  }
+
+  // ذخیره خودکار آدرس در دفترچه آدرس مشتری (برای انتخاب سریع در خریدهای بعدی) و تکمیل موبایل پروفایل
+  try {
+    const shouldSaveAddr = parsed.data.saveAddress !== false;
+    const cleanProv = (parsed.data.province ?? "").trim();
+    const cleanCity = (parsed.data.city ?? "").trim();
+    const cleanStreet = (parsed.data.streetAddress || parsed.data.address).trim();
+    if (shouldSaveAddr && cleanProv && cleanCity && cleanStreet.length >= 5) {
+      const existingAddrs = await db.address.findMany({
+        where: { userId: session.id },
+        select: { id: true, province: true, city: true, address: true, receiverPhone: true },
+      });
+      const norm = (v: string) => v.replace(/\s+/g, " ").trim();
+      const alreadySaved = existingAddrs.some(
+        (a) =>
+          norm(a.province) === norm(cleanProv) &&
+          norm(a.city) === norm(cleanCity) &&
+          norm(a.address) === norm(cleanStreet)
+      );
+      if (!alreadySaved) {
+        await db.address.create({
+          data: {
+            userId: session.id,
+            title: parsed.data.addressTitle?.trim() || (existingAddrs.length === 0 ? "آدرس اصلی" : `آدرس ${cleanCity}`),
+            receiverName: parsed.data.name,
+            receiverPhone: parsed.data.phone,
+            province: cleanProv,
+            city: cleanCity,
+            address: cleanStreet,
+            postalCode: parsed.data.postalCode || null,
+            isDefault: existingAddrs.length === 0,
+          },
+        });
+      }
+    }
+
+    // اگر شماره موبایل در پروفایل مشتری خالی باشد، خودکار ثبت شود
+    const currentUser = await db.user.findUnique({ where: { id: session.id }, select: { phone: true } });
+    if (currentUser && !currentUser.phone) {
+      const phoneTaken = await db.user.findFirst({
+        where: { phone: parsed.data.phone, id: { not: session.id } },
+        select: { id: true },
+      });
+      if (!phoneTaken) {
+        await db.user.update({ where: { id: session.id }, data: { phone: parsed.data.phone } });
+      }
+    }
+  } catch {
+    // عدم اختلال در ثبت سفارش اصلی در صورت خطای ذخیره آدرس جانبی
   }
 
   // پاک‌سازی کوکی کد تخفیف پس از ثبت سفارش
@@ -888,7 +1142,7 @@ export async function saveAddress(formData: FormData) {
   const data = {
     title: String(formData.get("title") ?? "").trim(),
     receiverName: String(formData.get("receiverName") ?? "").trim(),
-    receiverPhone: toEnDigits(String(formData.get("receiverPhone") ?? "").trim()),
+    receiverPhone: normalizeIranPhone(String(formData.get("receiverPhone") ?? "").trim()),
     province: String(formData.get("province") ?? "").trim(),
     city: String(formData.get("city") ?? "").trim(),
     address: String(formData.get("address") ?? "").trim(),
@@ -981,7 +1235,8 @@ export async function updateProfile(formData: FormData) {
   const session = await requireUser();
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const phone = toEnDigits(String(formData.get("phone") ?? "").trim());
+  const rawPhone = String(formData.get("phone") ?? "").trim();
+  const phone = rawPhone ? normalizeIranPhone(rawPhone) : "";
 
   const schema = z.object({
     name: z.string().min(2, "نام حداقل ۲ حرف باشد"),
@@ -998,12 +1253,20 @@ export async function updateProfile(formData: FormData) {
   const dup = await db.user.findFirst({ where: { email: parsed.data.email, id: { not: session.id } } });
   if (dup) return { error: "این ایمیل قبلاً ثبت شده است" };
 
+  if (parsed.data.phone) {
+    const dupPhone = await db.user.findFirst({
+      where: { phone: parsed.data.phone, id: { not: session.id } },
+    });
+    if (dupPhone) return { error: "این شماره موبایل قبلاً در حساب دیگری ثبت شده است" };
+  }
+
   await db.user.update({
     where: { id: session.id },
     data: { name: parsed.data.name, email: parsed.data.email, phone: parsed.data.phone || null },
   });
   revalidatePath("/account");
   revalidatePath("/account/profile");
+  revalidatePath("/checkout");
   revalidatePath("/", "layout");
   return { ok: true };
 }

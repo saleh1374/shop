@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { MenuIcon, XIcon } from "@/components/icons";
+import { MenuIcon, XIcon, HomeIcon, GridIcon, TruckIcon, PhoneIcon, UserIcon, SettingsIcon } from "@/components/icons";
 
 type NavCategory = {
   id: string;
@@ -24,79 +25,143 @@ export default function HeaderMobileDrawer({
 }) {
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const drawerContent =
+    open && typeof document !== "undefined"
+      ? createPortal(
+          <div className="fixed inset-0 z-[70] lg:hidden flex" dir="rtl">
+            <div
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+              onClick={() => setOpen(false)}
+            />
+            <div className="relative w-80 max-w-[86vw] t-surface t-ink h-full flex flex-col shadow-2xl animate-slide-in-right z-10 border-l t-border">
+              <div className="flex items-center justify-between px-5 py-4 border-b t-border shrink-0">
+                <span className="font-black text-base t-ink truncate">{storeName}</span>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="بستن منو"
+                  className="w-9 h-9 t-btn t-surface-alt flex items-center justify-center t-ink hover:opacity-80 transition"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                <div className="space-y-1">
+                  <Link
+                    href="/"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                  >
+                    <HomeIcon className="w-4 h-4 t-brand-text" />
+                    صفحه اصلی
+                  </Link>
+                  <Link
+                    href="/products"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                  >
+                    <GridIcon className="w-4 h-4 t-brand-text" />
+                    همه محصولات
+                  </Link>
+                  <Link
+                    href="/track-order"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                  >
+                    <TruckIcon className="w-4 h-4 t-brand-text" />
+                    پیگیری سفارش
+                  </Link>
+                  <Link
+                    href="/contact"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                  >
+                    <PhoneIcon className="w-4 h-4 t-brand-text" />
+                    تماس با ما
+                  </Link>
+                  <Link
+                    href={isLoggedIn ? "/account" : "/account/login"}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                  >
+                    <UserIcon className="w-4 h-4 t-brand-text" />
+                    {isLoggedIn ? "حساب کاربری من" : "ورود / ثبت‌نام"}
+                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2.5 px-3.5 py-2.5 t-btn text-sm font-bold t-brand-bg mt-2 transition"
+                    >
+                      <SettingsIcon className="w-4 h-4" />
+                      ورود به پنل مدیریت
+                    </Link>
+                  )}
+                </div>
+
+                {categories.length > 0 && (
+                  <div className="border-t t-border pt-4 space-y-2">
+                    <div className="text-xs font-black t-muted px-3">دسته‌بندی محصولات</div>
+                    {categories.map((c) => (
+                      <div key={c.id} className="space-y-1">
+                        <Link
+                          href={`/products?category=${c.slug}`}
+                          onClick={() => setOpen(false)}
+                          className="block px-3.5 py-2 t-btn text-sm font-bold t-ink hover:bg-[var(--surface-alt)] transition"
+                        >
+                          {c.name}
+                        </Link>
+                        {c.children.length > 0 && (
+                          <div className="pr-5 space-y-0.5 border-r t-border mr-3">
+                            {c.children.map((sub) => (
+                              <Link
+                                key={sub.id}
+                                href={`/products?category=${sub.slug}`}
+                                onClick={() => setOpen(false)}
+                                className="block px-3 py-1.5 t-btn text-xs font-semibold t-muted hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+                              >
+                                {sub.name}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="باز کردن منو"
-        className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 shrink-0"
+        className="lg:hidden w-10 h-10 flex items-center justify-center t-btn hover:opacity-75 shrink-0 transition"
       >
         <MenuIcon className="w-5 h-5" />
       </button>
-
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="relative w-80 max-w-[85vw] bg-white h-full p-5 overflow-y-auto shadow-2xl animate-slide-in-right z-10 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <span className="font-black text-slate-900">{storeName}</span>
-              <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
-                <XIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-1">
-              <Link href="/products" onClick={() => setOpen(false)} className="block px-3 py-2 rounded-xl text-sm font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700">
-                همه محصولات
-              </Link>
-              <Link href="/track-order" onClick={() => setOpen(false)} className="block px-3 py-2 rounded-xl text-sm font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700">
-                پیگیری سفارش
-              </Link>
-              <Link href="/contact" onClick={() => setOpen(false)} className="block px-3 py-2 rounded-xl text-sm font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700">
-                تماس با ما
-              </Link>
-              <Link href={isLoggedIn ? "/account" : "/account/login"} onClick={() => setOpen(false)} className="block px-3 py-2 rounded-xl text-sm font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700">
-                {isLoggedIn ? "حساب کاربری من" : "ورود / ثبت‌نام"}
-              </Link>
-              {isAdmin && (
-                <Link href="/admin" onClick={() => setOpen(false)} className="block px-3 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white">
-                  ورود به پنل مدیریت
-                </Link>
-              )}
-            </div>
-
-            <div className="border-t border-slate-100 pt-4 space-y-3">
-              <div className="text-xs font-bold text-slate-400 px-3">دسته‌بندی‌ها</div>
-              {categories.map((c) => (
-                <div key={c.id} className="space-y-1">
-                  <Link
-                    href={`/products?category=${c.slug}`}
-                    onClick={() => setOpen(false)}
-                    className="block px-3 py-1.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50"
-                  >
-                    {c.name}
-                  </Link>
-                  {c.children.length > 0 && (
-                    <div className="pr-5 space-y-0.5">
-                      {c.children.map((sub) => (
-                        <Link
-                          key={sub.id}
-                          href={`/products?category=${sub.slug}`}
-                          onClick={() => setOpen(false)}
-                          className="block px-3 py-1 rounded-lg text-xs text-slate-600 hover:text-indigo-600"
-                        >
-                          {sub.name}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {drawerContent}
     </>
   );
 }

@@ -2,58 +2,65 @@
 
 import Link from "next/link";
 import { XIcon } from "@/components/icons";
+import type { CatalogFilterState } from "@/components/products-sidebar";
 
-type Filter = {
-  key: string;
+export type ActiveFilterChip = {
+  key: keyof CatalogFilterState;
   label: string;
   value: string;
 };
 
 export default function ActiveFilters({
   filters,
-  category,
-  q,
-  sort,
-  min,
-  max,
+  state,
 }: {
-  filters: Filter[];
-  category?: string;
-  q?: string;
-  sort?: string;
-  min?: string;
-  max?: string;
+  filters: ActiveFilterChip[];
+  state: CatalogFilterState;
 }) {
   if (filters.length === 0) return null;
 
-  const buildHref = (removeKey: string) => {
+  const buildHref = (removeKey: keyof CatalogFilterState) => {
     const p = new URLSearchParams();
-    if (category && removeKey !== "category") p.set("category", category);
-    if (q && removeKey !== "q") p.set("q", q);
-    if (sort && sort !== "newest" && removeKey !== "sort") p.set("sort", sort);
-    if (min && removeKey !== "min") p.set("min", min);
-    if (max && removeKey !== "max") p.set("max", max);
-    return `/products?${p.toString()}`;
+    const entries: [keyof CatalogFilterState, string | undefined][] = [
+      ["category", state.category],
+      ["q", state.q],
+      ["brand", state.brand],
+      ["rating", state.rating],
+      ["min", state.min],
+      ["max", state.max],
+      ["inStock", state.inStock ? "1" : undefined],
+      ["onSale", state.onSale ? "1" : undefined],
+      ["featured", state.featured ? "1" : undefined],
+      ["sort", state.sort && state.sort !== "newest" ? state.sort : undefined],
+      ["view", state.view && state.view !== "grid" ? state.view : undefined],
+    ];
+    for (const [k, v] of entries) {
+      if (v && k !== removeKey) p.set(k, v);
+    }
+    const qs = p.toString();
+    return qs ? `/products?${qs}` : "/products";
   };
 
   return (
     <div className="flex items-center gap-2 flex-wrap mb-4">
-      <span className="text-xs text-slate-500 font-bold">فیلترهای فعال:</span>
+      <span className="text-xs t-muted font-bold">فیلترهای فعال:</span>
       {filters.map((f) => (
         <Link
           key={f.key}
           href={buildHref(f.key)}
-          className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition"
+          className="inline-flex items-center gap-1.5 t-accent-soft t-brand-text border border-[var(--brand)]/20 text-xs font-bold px-3 py-1.5 t-btn hover:opacity-80 transition"
         >
-          {f.label}: {f.value}
+          <span>
+            {f.label}: {f.value}
+          </span>
           <XIcon className="w-3.5 h-3.5" />
         </Link>
       ))}
       <Link
         href="/products"
-        className="text-xs text-slate-500 hover:text-red-600 font-bold transition"
+        className="text-xs text-rose-600 hover:underline font-bold px-2 py-1 transition"
       >
-        حذف همه
+        پاک کردن همه
       </Link>
     </div>
   );

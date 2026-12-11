@@ -231,6 +231,18 @@ body {
   justify-content: var(--hero-btn-justify, flex-start);
 }
 
+@media (max-width: 639px) {
+  .t-hero-actions {
+    width: 100%;
+  }
+  .t-hero-actions > a,
+  .t-hero-actions > button {
+    flex: 1 1 135px;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
 [data-hero-btn-order="secondary-first"] .t-hero-actions {
   flex-direction: row-reverse;
 }
@@ -529,4 +541,13 @@ textarea:focus {
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -143,23 +143,24 @@ export default function LiveThemeCustomizer({
 
   return (
     <div data-customizer-drawer="true" className="no-print">
-      {/* دکمه شناور باز کردن ویرایشگر زنده (فقط برای مدیر) */}
+      {/* دکمه شناور باز کردن ویرایشگر زنده (فقط برای مدیر — در موبایل جمع‌وجور بالای نوار پایین) */}
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 bg-slate-950 hover:bg-indigo-600 text-white text-xs font-black px-4 py-3 rounded-2xl shadow-xl border border-white/15 transition-all hover:scale-[1.03]"
+          className="fixed bottom-[84px] right-3 md:bottom-5 md:right-5 z-30 flex items-center justify-center gap-2 bg-slate-950/90 hover:bg-indigo-600 text-white text-xs font-black w-11 h-11 md:w-auto md:h-auto md:px-4 md:py-3 rounded-full md:rounded-2xl shadow-xl border border-white/15 backdrop-blur-md transition-all hover:scale-[1.03]"
           title="ویرایش زنده فونت، هدر، تصاویر و دکمه‌های سایت"
+          aria-label="ویرایشگر زنده سایت"
         >
-          <SlidersIcon className="w-4 h-4" />
-          <span>ویرایشگر زنده سایت</span>
+          <SlidersIcon className="w-4 h-4 shrink-0" />
+          <span className="hidden md:inline">ویرایشگر زنده سایت</span>
           {dirty && <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />}
         </button>
       )}
 
       {/* پنل کشویی کناری (سمت چپ، بدون پوشاندن کل سایت تا تغییرات زنده دیده شوند) */}
       {open && (
-        <aside className="fixed inset-y-0 left-0 z-50 w-[350px] max-w-[92vw] bg-white/95 backdrop-blur-xl border-r border-slate-200 shadow-2xl flex flex-col animate-slide-in-left text-slate-900">
+        <aside className="fixed inset-y-0 left-0 z-[75] w-[350px] max-w-[92vw] bg-white/95 backdrop-blur-xl border-r border-slate-200 shadow-2xl flex flex-col animate-slide-in-left text-slate-900">
           {/* هدر پنل */}
           <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-900 text-white shrink-0">
             <div className="flex items-center gap-2 min-w-0">

@@ -52,12 +52,12 @@ export default function NotificationItem({
 
   const iconCls =
     type === "ORDER" || type === "STATUS"
-      ? "bg-indigo-50 text-indigo-600"
+      ? "t-accent-soft"
       : type === "TICKET"
-      ? "bg-emerald-50 text-emerald-600"
+      ? "bg-emerald-500/15 text-emerald-600"
       : type === "PROMO"
-      ? "bg-rose-50 text-rose-600"
-      : "bg-amber-50 text-amber-600";
+      ? "bg-rose-500/15 text-rose-600"
+      : "bg-amber-500/15 text-amber-600";
 
   const orderHref = orderId ? (isAdmin ? `/admin/orders/${orderId}` : `/account/orders/${orderId}`) : null;
 
@@ -79,24 +79,28 @@ export default function NotificationItem({
 
   return (
     <div
-      className={`rounded-2xl border p-4 flex items-start gap-3.5 transition ${
-        read ? "bg-white border-slate-200" : "bg-indigo-50/50 border-indigo-200"
-      }`}
+      className={`t-card p-4 flex items-start gap-3.5 transition ${read ? "" : "t-accent-soft"}`}
+      style={!read ? { borderColor: "var(--brand)" } : undefined}
     >
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconCls}`}>
+      <div className={`w-10 h-10 t-btn flex items-center justify-center shrink-0 ${iconCls}`}>
         <Icon className="w-5 h-5" />
       </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-sm text-slate-900">{title}</span>
-          {!read && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
+          <span className="font-bold text-sm t-ink">{title}</span>
+          {!read && (
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: "var(--brand)" }}
+            />
+          )}
         </div>
-        <p className="text-xs text-slate-600 leading-6 mt-1">{message}</p>
-        <div className="flex flex-wrap items-center gap-3 mt-2 text-[11px] text-slate-400">
+        <p className="text-xs t-muted leading-6 mt-1">{message}</p>
+        <div className="flex flex-wrap items-center gap-3 mt-2 text-[11px] t-muted">
           <span>{formatDateTime(createdAt)}</span>
           {orderHref && (
-            <Link href={orderHref} onClick={handleMarkRead} className="text-indigo-600 font-bold hover:underline">
+            <Link href={orderHref} onClick={handleMarkRead} className="t-brand-text font-bold hover:underline">
               مشاهده سفارش ←
             </Link>
           )}
@@ -119,7 +123,7 @@ export default function NotificationItem({
             disabled={pending}
             onClick={handleMarkRead}
             title="علامت به عنوان خوانده‌شده"
-            className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-100/70 transition"
+            className="p-2 t-btn t-brand-text hover:bg-[var(--surface-alt)] transition"
           >
             <CheckIcon className="w-4 h-4" />
           </button>
@@ -129,7 +133,7 @@ export default function NotificationItem({
           disabled={pending}
           onClick={handleDelete}
           title="حذف اعلان"
-          className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+          className="p-2 t-btn t-muted hover:text-rose-600 hover:bg-rose-500/10 transition"
         >
           <TrashIcon className="w-4 h-4" />
         </button>

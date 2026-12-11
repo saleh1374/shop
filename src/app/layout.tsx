@@ -5,9 +5,12 @@ import Header from "@/components/header";
 import Footer from "@/components/footer";
 import LayoutChrome from "@/components/layout-chrome";
 import LiveThemeCustomizer from "@/components/live-theme-customizer";
+import MobileBottomNav from "@/components/mobile-bottom-nav";
 import { ToastProvider } from "@/components/toast-provider";
 import { getSettings, setting, getSafeBaseUrl } from "@/lib/settings";
 import { getSession } from "@/lib/auth";
+import { getCartSession } from "@/lib/cart";
+import { db } from "@/lib/db";
 import {
   resolveThemeConfig,
   themeCssVariables,
@@ -74,11 +77,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [s, session] = await Promise.all([getSettings(), getSession()]);
+  const [s, session, cartSession] = await Promise.all([getSettings(), getSession(), getCartSession()]);
   const cfg = resolveThemeConfig(s);
   const cssVars = themeCssVariables(cfg);
   const dataAttrs = themeDataAttributes(cfg);
   const isAdmin = session?.role === "ADMIN";
+
+  const orFilters: { userId?: string; sessionId?: string }[] = [];
+  if (session?.id) orFilters.push({ userId: session.id });
+  if (cartSession) orFilters.push({ sessionId: cartSession });
+
+  const [cartAgg, wishlistCount, unreadNotifications] = await Promise.all([
+    orFilters.length > 0
+      ? db.cartItem.aggregate({ _sum: { quantity: true }, where: { OR: orFilters } })
+      : Promise.resolve(null),
+    session ? db.wishlistItem.count({ where: { userId: session.id } }) : Promise.resolve(0),
+    session ? db.notification.count({ where: { userId: session.id, read: false } }) : Promise.resolve(0),
+  ]);
+  const cartCount = cartAgg?._sum.quantity ?? 0;
+
   const appearanceSettings: Record<string, string> = {};
   if (isAdmin) {
     for (const k of [...APPEARANCE_TEXT_KEYS, ...APPEARANCE_BOOL_KEYS]) {
@@ -102,6 +119,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <LayoutChrome
             header={<Header />}
             footer={<Footer />}
+            mobileNav={
+              <MobileBottomNav
+                cartCount={cartCount}
+                wishlistCount={wishlistCount}
+                unreadNotifications={unreadNotifications}
+                isLoggedIn={Boolean(session)}
+              />
+            }
             customizer={isAdmin ? <LiveThemeCustomizer initialSettings={appearanceSettings} /> : undefined}
           >
             {children}

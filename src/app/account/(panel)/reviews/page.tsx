@@ -92,31 +92,30 @@ export default async function AccountReviewsPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-black text-slate-900">نظرات و پرسش‌های من</h1>
-        <p className="text-xs text-slate-500 mt-0.5">مدیریت دیدگاه‌های ثبت‌شده، پاسخ‌های مدیریت و پرسش‌های محصولات</p>
+        <h1 className="t-section-title t-ink">نظرات و پرسش‌های من</h1>
+        <p className="text-xs t-muted mt-0.5">مدیریت دیدگاه‌های ثبت‌شده، پاسخ‌های مدیریت و پرسش‌های محصولات</p>
       </div>
 
-      {/* محصولات خریداری‌شده در انتظار ثبت نظر */}
       {awaitingProducts.length > 0 && (
-        <div className="bg-amber-50/70 border border-amber-200 rounded-3xl p-5 space-y-3">
-          <h2 className="font-black text-amber-900 text-sm flex items-center gap-2">
+        <div className="bg-amber-500/10 border border-amber-500/30 t-btn p-5 space-y-3">
+          <h2 className="font-black t-ink text-sm flex items-center gap-2">
             <StarIcon className="w-4 h-4 fill-amber-500 text-amber-500" />
             کالاهای تحویل‌شده در انتظار نظر شما ({toFa(awaitingProducts.length)})
           </h2>
           <div className="grid sm:grid-cols-2 gap-3">
             {awaitingProducts.map((p) => (
-              <div key={p.id} className="bg-white rounded-2xl border border-amber-100 p-3 flex items-center justify-between gap-3">
+              <div key={p.id} className="t-card p-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {p.image && (
-                    <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                    <div className="relative w-10 h-10 t-img-frame overflow-hidden shrink-0 border t-border">
                       <Image src={p.image} alt={p.name} fill className="object-cover" sizes="40px" />
                     </div>
                   )}
-                  <span className="text-xs font-bold text-slate-800 truncate">{p.name}</span>
+                  <span className="text-xs font-bold t-ink truncate">{p.name}</span>
                 </div>
                 <Link
                   href={`/products/${p.slug}#reviews`}
-                  className="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0"
+                  className="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-3 py-1.5 t-btn shrink-0"
                 >
                   ثبت نظر
                 </Link>
@@ -126,7 +125,6 @@ export default async function AccountReviewsPage({
         </div>
       )}
 
-      {/* فیلتر وضعیت نظرات */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[
           { key: "ALL", label: "همه نظرات" },
@@ -137,10 +135,10 @@ export default async function AccountReviewsPage({
           <Link
             key={tab.key}
             href={tab.key === "ALL" ? "/account/reviews" : `/account/reviews?status=${tab.key}`}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+            className={`px-3.5 py-2 t-btn text-xs font-bold whitespace-nowrap transition border ${
               activeStatus === tab.key
-                ? "bg-indigo-600 text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                ? "t-brand-bg border-transparent"
+                : "t-surface t-border t-muted hover:text-[var(--ink)]"
             }`}
           >
             {tab.label}
@@ -149,34 +147,33 @@ export default async function AccountReviewsPage({
       </div>
 
       {serializedReviews.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2">
-          <CommentIcon className="w-10 h-10 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">نظری با این وضعیت ثبت نکرده‌اید</div>
+        <div className="t-card p-10 text-center space-y-2">
+          <CommentIcon className="w-10 h-10 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink text-sm">نظری با این وضعیت ثبت نکرده‌اید</div>
         </div>
       ) : (
         <AccountReviewsClient reviews={serializedReviews} />
       )}
 
-      {/* پرسش‌های ثبت‌شده */}
       {questions.length > 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-          <h2 className="font-black text-slate-900 text-base">پرسش‌های من درباره محصولات ({toFa(questions.length)})</h2>
-          <div className="divide-y divide-slate-100">
+        <div className="t-card p-5 space-y-3">
+          <h2 className="font-black t-ink text-base">پرسش‌های من درباره محصولات ({toFa(questions.length)})</h2>
+          <div className="divide-y" style={{ borderColor: "var(--border-color)" }}>
             {questions.map((q) => (
-              <div key={q.id} className="py-3.5 space-y-2">
+              <div key={q.id} className="py-3.5 space-y-2" style={{ borderColor: "var(--border-color)" }}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <Link href={`/products/${q.product.slug}`} className="font-bold text-indigo-600 hover:underline">
+                  <Link href={`/products/${q.product.slug}`} className="font-bold t-brand-text hover:underline">
                     {q.product.name}
                   </Link>
-                  <span className="text-slate-400">{formatDate(q.createdAt)}</span>
+                  <span className="t-muted">{formatDate(q.createdAt)}</span>
                 </div>
-                <p className="text-sm font-medium text-slate-800">پرسش: {q.question}</p>
+                <p className="text-sm font-medium t-ink">پرسش: {q.question}</p>
                 {q.answer ? (
-                  <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-xs text-emerald-900">
-                    <strong>پاسخ فروشگاه:</strong> {q.answer}
+                  <div className="bg-emerald-500/10 border border-emerald-500/25 t-btn p-3 text-xs t-ink">
+                    <strong className="text-emerald-700">پاسخ فروشگاه:</strong> {q.answer}
                   </div>
                 ) : (
-                  <span className="inline-block text-[11px] bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full">
+                  <span className="inline-block text-[11px] bg-amber-500/15 text-amber-700 font-bold px-2 py-0.5 t-badge">
                     در انتظار پاسخ
                   </span>
                 )}

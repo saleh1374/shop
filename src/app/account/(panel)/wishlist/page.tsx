@@ -29,17 +29,17 @@ export default async function AccountWishlistPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-black text-slate-900">علاقه‌مندی‌ها ({toFa(items.length)})</h1>
-          <p className="text-xs text-slate-500 mt-0.5">محصولاتی که برای خرید بعدی ذخیره کرده‌اید</p>
+          <h1 className="t-section-title t-ink">علاقه‌مندی‌ها ({toFa(items.length)})</h1>
+          <p className="text-xs t-muted mt-0.5">محصولاتی که برای خرید بعدی ذخیره کرده‌اید</p>
         </div>
         {items.length > 0 && <WishlistBulkActions hasAvailable={hasAvailable} />}
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
-          <HeartIcon className="w-12 h-12 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700">لیست علاقه‌مندی‌های شما خالی است</div>
-          <Link href="/products" className="inline-block bg-indigo-600 text-white text-xs font-bold px-5 py-2.5 rounded-xl">
+        <div className="t-card p-12 text-center space-y-3">
+          <HeartIcon className="w-12 h-12 t-muted opacity-40 mx-auto" />
+          <div className="font-bold t-ink">لیست علاقه‌مندی‌های شما خالی است</div>
+          <Link href="/products" className="t-cta-btn t-cta-primary text-xs">
             مشاهده محصولات
           </Link>
         </div>
@@ -52,26 +52,26 @@ export default async function AccountWishlistPage() {
             const unavailable = !p.active || p.stock <= 0;
 
             return (
-              <div key={w.id} className="bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col">
-                <div className="relative aspect-square bg-slate-100">
+              <div key={w.id} className="t-product-card overflow-hidden flex flex-col">
+                <div className="relative aspect-square t-surface-alt t-img-frame overflow-hidden">
                   <Link href={`/products/${p.slug}`} className="block w-full h-full">
                     {p.images[0] && (
                       <Image
                         src={p.images[0].url}
                         alt={p.name}
                         fill
-                        className={`object-cover ${unavailable ? "opacity-50 grayscale" : ""}`}
+                        className={`t-card-img ${unavailable ? "opacity-50 grayscale" : ""}`}
                         sizes="300px"
                       />
                     )}
                   </Link>
                   {pct > 0 && !unavailable && (
-                    <span className="absolute top-3 right-3 bg-rose-600 text-white text-[11px] font-black px-2 py-0.5 rounded-lg">
+                    <span className="absolute top-3 right-3 bg-rose-600 text-white text-[11px] font-black px-2 py-0.5 t-badge">
                       {toFa(pct)}٪ تخفیف
                     </span>
                   )}
                   {unavailable && (
-                    <span className="absolute top-3 right-3 bg-slate-800 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-lg">
+                    <span className="absolute top-3 right-3 bg-zinc-900/85 text-white text-[11px] font-bold px-2.5 py-0.5 t-badge">
                       {!p.active ? "ناموجود / غیرفعال" : "اتمام موجودی"}
                     </span>
                   )}
@@ -82,20 +82,18 @@ export default async function AccountWishlistPage() {
 
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div>
-                    <Link href={`/products/${p.slug}`} className="font-bold text-sm text-slate-900 hover:text-indigo-600 line-clamp-2">
+                    <Link href={`/products/${p.slug}`} className="font-bold text-sm t-ink hover:opacity-75 line-clamp-2">
                       {p.name}
                     </Link>
                     <div className="mt-2">
-                      {pct > 0 && (
-                        <div className="text-xs text-slate-400 line-through">{toToman(p.price)}</div>
-                      )}
-                      <div className="font-black text-indigo-700 text-sm">{toToman(finalPrice)}</div>
+                      {pct > 0 && <div className="text-xs t-muted line-through">{toToman(p.price)}</div>}
+                      <div className="font-black t-brand-text text-sm">{toToman(finalPrice)}</div>
                     </div>
                   </div>
                   {!unavailable ? (
                     <AddToCartButton productId={p.id} disabled={false} compact />
                   ) : (
-                    <div className="text-center text-xs font-bold text-slate-400 bg-slate-100 py-2 rounded-xl">
+                    <div className="text-center text-xs font-bold t-muted t-surface-alt py-2 t-btn">
                       در حال حاضر ناموجود
                     </div>
                   )}

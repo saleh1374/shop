@@ -10,16 +10,20 @@ export default async function AdminSettingsPage() {
   const hasGoogleSecret = Boolean(
     allSettings.google_client_secret?.trim() || process.env.GOOGLE_CLIENT_SECRET?.trim()
   );
+  const hasSmsApiKey = Boolean(
+    allSettings.sms_api_key?.trim() || process.env.SMS_API_KEY?.trim()
+  );
   const safeSettings = { ...allSettings };
   delete safeSettings.smtp_pass;
   delete safeSettings.google_client_secret;
+  delete safeSettings.sms_api_key;
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-black text-slate-900">تنظیمات فروشگاه</h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          مدیریت برند، سئو، پرداخت واقعی، ورود با جیمیل (گوگل)، هزینه ارسال و ایمیل
+          مدیریت برند، سئو، پرداخت واقعی، ورود با موبایل (OTP) و جیمیل، هزینه ارسال و ایمیل
         </p>
       </div>
       <AdminSettingsForm
@@ -27,6 +31,7 @@ export default async function AdminSettingsPage() {
         adminEmail={admin.email}
         hasSmtpPass={hasSmtpPass}
         hasGoogleSecret={hasGoogleSecret}
+        hasSmsApiKey={hasSmsApiKey}
         envGoogleClientId={process.env.GOOGLE_CLIENT_ID ?? ""}
       />
     </div>

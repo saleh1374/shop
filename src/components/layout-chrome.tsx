@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 export default function LayoutChrome({
   header,
   footer,
+  mobileNav,
   customizer,
   children,
 }: {
   header: React.ReactNode;
   footer: React.ReactNode;
+  mobileNav?: React.ReactNode;
   customizer?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -25,6 +27,7 @@ export default function LayoutChrome({
       {header}
       <main className="flex-1">{children}</main>
       {footer}
+      {mobileNav}
       {customizer}
     </div>
   );

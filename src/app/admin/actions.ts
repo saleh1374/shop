@@ -1297,6 +1297,9 @@ export async function saveSettings(formData: FormData) {
     "bank_card_owner",
     "bank_name",
     "google_client_id",
+    "sms_provider",
+    "sms_template",
+    "sms_sender",
     "smtp_host",
     "smtp_port",
     "smtp_user",
@@ -1322,6 +1325,10 @@ export async function saveSettings(formData: FormData) {
   if (newGoogleSecret.trim()) {
     await setSetting("google_client_secret", newGoogleSecret.trim());
   }
+  const newSmsApiKey = String(formData.get("sms_api_key") ?? "");
+  if (newSmsApiKey.trim()) {
+    await setSetting("sms_api_key", newSmsApiKey.trim());
+  }
 
   // چک‌باکس‌های بولی
   await setSetting("cod_enabled", formData.get("cod_enabled") === "on" ? "true" : "false");
@@ -1329,6 +1336,8 @@ export async function saveSettings(formData: FormData) {
   await setSetting("zarinpal_sandbox", formData.get("zarinpal_sandbox") === "on" ? "true" : "false");
   await setSetting("allow_test_payment", formData.get("allow_test_payment") === "on" ? "true" : "false");
   await setSetting("google_auth_enabled", formData.get("google_auth_enabled") === "on" ? "true" : "false");
+  await setSetting("otp_login_enabled", formData.get("otp_login_enabled") === "on" ? "true" : "false");
+  await setSetting("otp_sandbox", formData.get("otp_sandbox") === "on" ? "true" : "false");
   await setSetting("maintenance_mode", formData.get("maintenance_mode") === "on" ? "true" : "false");
 
   clearPublicCache();
