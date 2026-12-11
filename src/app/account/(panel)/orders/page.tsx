@@ -89,7 +89,7 @@ export default async function AccountOrdersPage({
       </div>
 
       {/* تب‌های وضعیت */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         {STATUSES.map((s) => {
           const count = s === "ALL" ? allCount : countMap[s] ?? 0;
           const label = s === "ALL" ? "همه" : orderStatusLabel(s).label;

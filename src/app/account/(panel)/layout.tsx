@@ -60,9 +60,9 @@ export default async function AccountLayout({ children }: { children: React.Reac
                     href="/admin"
                     aria-label="پنل مدیریت"
                     title="پنل مدیریت"
-                    className="h-8 px-2.5 rounded-xl text-[11px] font-bold t-brand-bg flex items-center gap-1 transition"
+                    className="h-10 px-3 rounded-xl text-xs font-bold t-brand-bg flex items-center gap-1 transition"
                   >
-                    <SettingsIcon className="w-3.5 h-3.5" />
+                    <SettingsIcon className="w-4 h-4" />
                     مدیریت
                   </Link>
                 )}
@@ -71,7 +71,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
                     type="submit"
                     aria-label="خروج از حساب"
                     title="خروج از حساب"
-                    className="w-8 h-8 rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-600 flex items-center justify-center transition hover:bg-rose-500/20"
+                    className="w-10 h-10 rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-600 flex items-center justify-center transition hover:bg-rose-500/20"
                   >
                     <LogoutIcon className="w-4 h-4" />
                   </button>
