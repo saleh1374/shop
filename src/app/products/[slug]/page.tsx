@@ -174,7 +174,7 @@ export default async function ProductPage({
                 price: price * 10,
                 itemCondition: "https://schema.org/NewCondition",
                 availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-                priceValidUntil: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+                priceValidUntil: new Date(product.updatedAt.getTime() + 30 * 86_400_000).toISOString().slice(0, 10),
               },
               brand: { "@type": "Brand", name: product.brand || storeName },
               aggregateRating:
