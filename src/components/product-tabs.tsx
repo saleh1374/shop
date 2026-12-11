@@ -28,36 +28,39 @@ export default function ProductTabs({
 
   return (
     <div>
-      <div className="flex border-b border-slate-200 mb-4 overflow-x-auto">
+      <div className="flex border-b t-border mb-4 overflow-x-auto no-scrollbar">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
             className={`relative px-5 py-3 text-sm font-bold whitespace-nowrap transition ${
-              activeTab === tab.id ? "text-indigo-700" : "text-slate-500 hover:text-slate-700"
+              activeTab === tab.id ? "t-brand-text" : "t-muted hover:text-[var(--ink)]"
             }`}
           >
             {tab.label}
             {activeTab === tab.id && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-full" />
+              <span
+                className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full"
+                style={{ backgroundColor: "var(--brand)" }}
+              />
             )}
           </button>
         ))}
       </div>
 
       {activeTab === "desc" && (
-        <div className="text-sm text-slate-600 leading-8 whitespace-pre-line">
+        <div className="text-sm t-muted leading-8 whitespace-pre-line">
           {description || "توضیحاتی برای این محصول ثبت نشده است."}
         </div>
       )}
 
       {activeTab === "specs" && specs && specs.length > 0 && (
-        <div className="border border-slate-200 rounded-xl overflow-hidden">
+        <div className="border t-border rounded-xl overflow-hidden">
           {specs.map((spec, i) => (
-            <div key={i} className={`flex text-sm ${i % 2 === 0 ? "bg-slate-50" : "bg-white"}`}>
-              <div className="w-1/3 px-4 py-2.5 text-slate-500 font-bold border-l border-slate-200">{spec.label}</div>
-              <div className="w-2/3 px-4 py-2.5 text-slate-700">{spec.value}</div>
+            <div key={i} className={`flex text-sm ${i % 2 === 0 ? "t-surface-alt" : "t-surface"}`}>
+              <div className="w-1/3 px-4 py-2.5 t-muted font-bold border-l t-border">{spec.label}</div>
+              <div className="w-2/3 px-4 py-2.5 t-ink">{spec.value}</div>
             </div>
           ))}
         </div>

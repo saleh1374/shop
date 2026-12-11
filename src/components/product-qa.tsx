@@ -47,8 +47,8 @@ export default function ProductQA({
   return (
     <div className="space-y-5">
       {isLoggedIn ? (
-        <form onSubmit={submit} className="bg-slate-50 rounded-2xl p-4 space-y-3">
-          <label className="block text-xs font-bold text-slate-700">پرسش خود را درباره این کالا بپرسید</label>
+        <form onSubmit={submit} className="t-surface-alt border t-border rounded-2xl p-4 space-y-3">
+          <label className="block text-xs font-bold t-ink">پرسش خود را درباره این کالا بپرسید</label>
           <textarea
             rows={2}
             required
@@ -56,18 +56,22 @@ export default function ProductQA({
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="مثلاً: آیا این محصول گارانتی رسمی دارد؟"
-            className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm"
+            className="w-full t-btn border t-border t-surface t-ink p-3 text-sm focus:outline-none focus:border-[var(--brand)]"
           />
           <div className="flex justify-end">
-            <button type="submit" disabled={pending} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={pending}
+              className="t-brand-bg t-btn text-xs font-bold px-4 py-2 disabled:opacity-50 transition"
+            >
               {pending ? "در حال ارسال..." : "ثبت پرسش"}
             </button>
           </div>
         </form>
       ) : (
-        <div className="bg-slate-50 rounded-2xl p-4 text-xs text-slate-600">
+        <div className="t-surface-alt border t-border rounded-2xl p-4 text-xs t-muted">
           برای ثبت پرسش،{" "}
-          <Link href={`/account/login?next=${encodeURIComponent(`/products/${slug}`)}`} className="text-indigo-600 font-bold hover:underline">
+          <Link href={`/account/login?next=${encodeURIComponent(`/products/${slug}`)}`} className="t-brand-text font-bold hover:underline">
             وارد حساب کاربری
           </Link>{" "}
           شوید.
@@ -75,19 +79,19 @@ export default function ProductQA({
       )}
 
       {questions.length === 0 ? (
-        <p className="text-xs text-slate-400 text-center py-4">هنوز پرسشی برای این محصول ثبت نشده است.</p>
+        <p className="text-xs t-muted text-center py-4">هنوز پرسشی برای این محصول ثبت نشده است.</p>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y t-border">
           {questions.map((q) => (
             <div key={q.id} className="py-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-bold text-slate-700">{q.userName}</span>
+              <div className="flex items-center justify-between text-xs t-muted">
+                <span className="font-bold t-ink">{q.userName}</span>
                 <span>{formatDate(q.createdAt)}</span>
               </div>
-              <p className="text-sm font-bold text-slate-900">❓ {q.question}</p>
+              <p className="text-sm font-bold t-ink">❓ {q.question}</p>
               {q.answer && (
-                <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-xs text-emerald-900 leading-6">
-                  <strong>پاسخ فروشگاه:</strong> {q.answer}
+                <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-xs t-ink leading-6">
+                  <strong className="text-emerald-700">پاسخ فروشگاه:</strong> {q.answer}
                 </div>
               )}
             </div>

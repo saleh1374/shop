@@ -25,10 +25,10 @@ export default async function ContactPage() {
   const address = setting(s, "address");
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-12 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 py-10 space-y-8">
       <div className="text-center max-w-xl mx-auto">
-        <h1 className="text-3xl font-black text-slate-900">تماس با ما</h1>
-        <p className="text-sm text-slate-500 mt-2">
+        <h1 className="t-section-title text-2xl sm:text-3xl font-black t-ink">تماس با ما</h1>
+        <p className="text-sm t-muted mt-2 leading-6">
           سوال، پیشنهاد یا نیاز به پشتیبانی دارید؟ فرم زیر را پر کنید یا از طریق تیکت پنل کاربری با ما در ارتباط باشید.
         </p>
       </div>
@@ -36,46 +36,59 @@ export default async function ContactPage() {
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-4 space-y-3">
           {phone && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <div className="t-card p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl t-accent-soft t-brand-text flex items-center justify-center shrink-0">
                 <PhoneIcon className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xs text-slate-500">تلفن پشتیبانی</div>
-                <a href={`tel:${toEnDigits(phone).replace(/[^\d+]/g, "")}`} dir="ltr" className="font-bold text-sm text-slate-900 hover:text-indigo-600">
+                <div className="text-xs t-muted">تلفن پشتیبانی</div>
+                <a
+                  href={`tel:${toEnDigits(phone).replace(/[^\d+]/g, "")}`}
+                  dir="ltr"
+                  className="font-bold text-sm t-ink hover:text-[var(--brand)] transition"
+                >
                   {phone}
                 </a>
               </div>
             </div>
           )}
           {email && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <div className="t-card p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
                 <MailIcon className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xs text-slate-500">ایمیل</div>
-                <a href={`mailto:${email}`} dir="ltr" className="font-bold text-sm text-slate-900 hover:text-indigo-600">
+                <div className="text-xs t-muted">ایمیل</div>
+                <a
+                  href={`mailto:${email}`}
+                  dir="ltr"
+                  className="font-bold text-sm t-ink hover:text-[var(--brand)] transition"
+                >
                   {email}
                 </a>
               </div>
             </div>
           )}
           {address && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="t-card p-4 flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
                 <MapPinIcon className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xs text-slate-500">نشانی</div>
-                <div className="font-bold text-xs text-slate-800 leading-6 mt-0.5">{address}</div>
+                <div className="text-xs t-muted">نشانی</div>
+                <div className="font-bold text-xs t-ink leading-6 mt-0.5">{address}</div>
               </div>
             </div>
           )}
-          <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-xs text-indigo-900 space-y-2">
-            <div className="font-bold">کاربر ثبت‌نامی هستید؟</div>
-            <p className="leading-6">برای پیگیری سریع‌تر سفارش‌ها، می‌توانید مستقیم در پنل کاربری تیکت پشتیبانی ثبت کنید.</p>
-            <Link href="/account/tickets" className="inline-block bg-indigo-600 text-white font-bold px-3.5 py-2 rounded-xl">
+          <div className="t-accent-soft border border-[var(--brand)]/20 rounded-2xl p-4 text-xs t-ink space-y-2">
+            <div className="font-black">کاربر ثبت‌نامی هستید؟</div>
+            <p className="leading-6 t-muted">
+              برای پیگیری سریع‌تر سفارش‌ها، می‌توانید مستقیم در پنل کاربری تیکت پشتیبانی ثبت کنید.
+            </p>
+            <Link
+              href="/account/tickets"
+              className="inline-block t-brand-bg font-bold px-3.5 py-2 t-btn transition hover:opacity-90"
+            >
               ورود به بخش تیکت‌ها
             </Link>
           </div>

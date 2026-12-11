@@ -16,6 +16,7 @@ import JsonLd from "@/components/json-ld";
 import ProductTabs from "@/components/product-tabs";
 import ReviewBreakdown from "@/components/review-breakdown";
 import ViewTracker from "@/components/view-tracker";
+import RecentlyViewedRail from "@/components/recently-viewed-rail";
 import { StarIcon, TruckIcon, ShieldIcon, ChevronIcon, CheckIcon, ClockIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -149,9 +150,11 @@ export default async function ProductPage({
     : [];
 
   const savings = hasSale ? product.price - price : 0;
+  const freeShippingMin = Math.max(0, Number(setting(s, "free_shipping_min", "3000000")) || 0);
+  const qualifiesFreeShipping = freeShippingMin > 0 && price >= freeShippingMin;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 pb-24 lg:pb-8">
+    <div className="t-container py-6 pb-40 lg:pb-10">
       <ViewTracker productId={product.id} />
       <JsonLd
         data={{
@@ -239,89 +242,95 @@ export default async function ProductPage({
       />
 
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-1.5 text-sm text-slate-500 mb-5 flex-wrap">
-        <Link href="/" className="hover:text-indigo-600">خانه</Link>
-        <ChevronIcon className="w-3 h-3 rotate-180" />
-        <Link href="/products" className="hover:text-indigo-600">محصولات</Link>
+      <nav className="flex items-center gap-1.5 text-xs sm:text-sm t-muted mb-5 flex-wrap">
+        <Link href="/" className="hover:text-[var(--brand)] transition">خانه</Link>
+        <ChevronIcon className="w-3 h-3 rotate-180 opacity-60" />
+        <Link href="/products" className="hover:text-[var(--brand)] transition">محصولات</Link>
         {product.category && (
           <>
-            <ChevronIcon className="w-3 h-3 rotate-180" />
-            <Link href={`/products?category=${product.category.slug}`} className="hover:text-indigo-600">
+            <ChevronIcon className="w-3 h-3 rotate-180 opacity-60" />
+            <Link href={`/products?category=${product.category.slug}`} className="hover:text-[var(--brand)] transition">
               {product.category.name}
             </Link>
           </>
         )}
-        <ChevronIcon className="w-3 h-3 rotate-180" />
-        <span className="text-slate-700 font-bold truncate max-w-[220px]">{product.name}</span>
+        <ChevronIcon className="w-3 h-3 rotate-180 opacity-60" />
+        <span className="t-ink font-bold truncate max-w-[220px]">{product.name}</span>
       </nav>
 
       {/* Main product section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 bg-white rounded-3xl border border-slate-200 p-5 sm:p-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 t-card p-5 sm:p-8">
         <ProductGallery images={product.images} name={product.name} />
 
         <div className="flex flex-col">
           <div className="flex items-center gap-2 flex-wrap mb-2">
             {product.category && (
-              <Link href={`/products?category=${product.category.slug}`} className="text-xs text-indigo-600 font-bold hover:text-indigo-800">
+              <Link
+                href={`/products?category=${product.category.slug}`}
+                className="text-xs t-accent-soft t-brand-text font-bold px-2.5 py-0.5 t-badge hover:opacity-80 transition"
+              >
                 {product.category.name}
               </Link>
             )}
             {product.brand && (
-              <span className="text-xs bg-slate-100 text-slate-600 font-bold px-2.5 py-0.5 rounded-full">
+              <Link
+                href={`/products?brand=${encodeURIComponent(product.brand)}`}
+                className="text-xs t-surface-alt border t-border t-muted hover:text-[var(--ink)] font-bold px-2.5 py-0.5 t-badge transition"
+              >
                 برند: {product.brand}
-              </span>
+              </Link>
             )}
             {product.sku && (
-              <span className="text-[11px] text-slate-400 font-mono mr-auto" dir="ltr">
+              <span className="text-[11px] t-muted font-mono mr-auto" dir="ltr">
                 SKU: {product.sku}
               </span>
             )}
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 mb-3 leading-8">{product.name}</h1>
+          <h1 className="text-xl sm:text-2xl font-black t-ink mb-3 leading-8">{product.name}</h1>
 
           <div className="flex items-center gap-3 mb-4 flex-wrap">
             <div className="flex text-amber-400" dir="ltr">
               {[1, 2, 3, 4, 5].map((n) => (
-                <StarIcon key={n} className={`w-4 h-4 ${n <= Math.round(avgRating) ? "fill-current" : "text-slate-200"}`} />
+                <StarIcon key={n} className={`w-4 h-4 ${n <= Math.round(avgRating) ? "fill-current" : "opacity-25"}`} />
               ))}
             </div>
-            <span className="text-sm text-slate-500">
+            <span className="text-sm t-muted">
               {avgRating > 0 ? toFa(avgRating.toFixed(1)) : "بدون امتیاز"}
             </span>
             {product.reviews.length > 0 && (
-              <a href="#reviews" className="text-sm text-indigo-600 hover:underline">
+              <a href="#reviews" className="text-sm t-brand-text font-bold hover:underline">
                 ({toFa(product.reviews.length)} نظر)
               </a>
             )}
-            <span className="text-slate-300">|</span>
-            <span className="text-sm text-slate-400">{toFa(product.views)} بازدید</span>
+            <span className="t-muted opacity-40">|</span>
+            <span className="text-xs sm:text-sm t-muted">{toFa(product.views)} بازدید</span>
           </div>
 
-          <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl p-5 mb-5 border border-slate-200">
-            <div className="flex items-end gap-3 mb-1">
-              <div className="text-3xl font-black text-indigo-700">{toToman(price)}</div>
-              {hasSale && <div className="text-base text-slate-400 line-through mb-1">{toToman(product.price)}</div>}
+          <div className="t-surface-alt rounded-2xl p-5 mb-5 border t-border">
+            <div className="flex items-end gap-3 mb-1 flex-wrap">
+              <div className="text-2xl sm:text-3xl font-black t-brand-text">{toToman(price)}</div>
+              {hasSale && <div className="text-base t-muted line-through mb-1">{toToman(product.price)}</div>}
             </div>
             {hasSale && (
               <div className="flex items-center gap-2 mb-3">
-                <span className="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-lg">
+                <span className="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 t-badge">
                   {toFa(Math.round(((product.price - price) / product.price) * 100))}٪ تخفیف
                 </span>
                 <span className="text-sm text-emerald-600 font-bold">صرفه‌جویی {toToman(savings)}</span>
               </div>
             )}
 
-            <div className="flex items-center gap-4 text-sm">
+            <div className="flex items-center gap-4 text-sm flex-wrap">
               {product.stock > 0 ? (
                 <>
                   <span className="flex items-center gap-1.5 text-emerald-600 font-bold">
                     <CheckIcon className="w-4 h-4" /> موجود در انبار
                   </span>
-                  <span className="text-slate-400">({toFa(product.stock)} عدد)</span>
+                  <span className="t-muted text-xs">({toFa(product.stock)} عدد آماده ارسال)</span>
                 </>
               ) : (
-                <span className="text-red-600 font-bold">ناموجود</span>
+                <span className="text-rose-600 font-bold">در حال حاضر ناموجود است</span>
               )}
             </div>
 
@@ -329,6 +338,20 @@ export default async function ProductPage({
               <div className="flex items-center gap-1.5 text-xs text-amber-600 mt-2 font-bold">
                 <ClockIcon className="w-3.5 h-3.5" />
                 تنها {toFa(product.stock)} عدد در انبار باقی مانده
+              </div>
+            )}
+
+            {freeShippingMin > 0 && product.stock > 0 && (
+              <div className="mt-3 pt-3 border-t t-border flex items-center gap-2 text-xs">
+                <TruckIcon className="w-4 h-4 t-brand-text shrink-0" />
+                {qualifiesFreeShipping ? (
+                  <span className="font-bold text-emerald-600">این کالا شامل ارسال رایگان به سراسر کشور است!</span>
+                ) : (
+                  <span className="t-muted">
+                    ارسال رایگان برای سفارش‌های بالای{" "}
+                    <strong className="t-ink font-bold">{toToman(freeShippingMin)}</strong>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -340,21 +363,21 @@ export default async function ProductPage({
             <ShareButton name={product.name} />
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-5">
-            <div className="flex items-center gap-2.5 bg-emerald-50 text-emerald-700 rounded-xl p-3 text-xs font-bold">
-              <TruckIcon className="w-5 h-5 shrink-0" />
+          <div className="grid grid-cols-2 gap-2.5 mt-5">
+            <div className="flex items-center gap-2.5 t-surface-alt border t-border rounded-xl p-3 text-xs font-bold t-ink">
+              <TruckIcon className="w-5 h-5 t-brand-text shrink-0" />
               <span>ارسال سریع به سراسر کشور</span>
             </div>
-            <div className="flex items-center gap-2.5 bg-blue-50 text-blue-700 rounded-xl p-3 text-xs font-bold">
-              <ShieldIcon className="w-5 h-5 shrink-0" />
+            <div className="flex items-center gap-2.5 t-surface-alt border t-border rounded-xl p-3 text-xs font-bold t-ink">
+              <ShieldIcon className="w-5 h-5 t-brand-text shrink-0" />
               <span>ضمانت اصالت کالا</span>
             </div>
-            <div className="flex items-center gap-2.5 bg-amber-50 text-amber-700 rounded-xl p-3 text-xs font-bold">
-              <CheckIcon className="w-5 h-5 shrink-0" />
+            <div className="flex items-center gap-2.5 t-surface-alt border t-border rounded-xl p-3 text-xs font-bold t-ink">
+              <CheckIcon className="w-5 h-5 t-brand-text shrink-0" />
               <span>پرداخت امن و مطمئن</span>
             </div>
-            <div className="flex items-center gap-2.5 bg-purple-50 text-purple-700 rounded-xl p-3 text-xs font-bold">
-              <ClockIcon className="w-5 h-5 shrink-0" />
+            <div className="flex items-center gap-2.5 t-surface-alt border t-border rounded-xl p-3 text-xs font-bold t-ink">
+              <ClockIcon className="w-5 h-5 t-brand-text shrink-0" />
               <span>۷ روز ضمانت بازگشت</span>
             </div>
           </div>
@@ -362,7 +385,7 @@ export default async function ProductPage({
       </div>
 
       {/* Tabs: Description, Specs & Q&A */}
-      <div className="mt-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+      <div className="mt-8 t-card p-5 sm:p-6">
         <ProductTabs
           description={product.description}
           specs={specs}
@@ -383,48 +406,48 @@ export default async function ProductPage({
       <div id="reviews" className="mt-8 scroll-mt-24">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
-            <h2 className="text-xl font-black text-slate-800">
+            <h2 className="text-xl font-black t-ink">
               نظرات کاربران ({toFa(product.reviews.length)})
             </h2>
 
             {product.reviews.length > 0 && <ReviewBreakdown reviews={product.reviews} avgRating={avgRating} />}
 
             {product.reviews.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+              <div className="t-card p-10 text-center">
                 <div className="text-4xl mb-3">💬</div>
-                <div className="text-slate-500 text-sm">هنوز نظری ثبت نشده است.</div>
+                <div className="t-muted text-sm">هنوز نظری ثبت نشده است.</div>
               </div>
             ) : (
               <div className="space-y-3">
                 {product.reviews.map((r) => (
-                  <div key={r.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                  <div key={r.id} className="t-card p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold">
+                        <div className="w-9 h-9 rounded-full t-accent-soft t-brand-text flex items-center justify-center text-sm font-bold">
                           {r.user.name.charAt(0)}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-800 text-sm">{r.user.name}</span>
+                            <span className="font-bold t-ink text-sm">{r.user.name}</span>
                             {r.isVerifiedPurchase && (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[10px] font-bold">
                                 خریدار تاییدشده ✓
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-slate-400">{formatDate(r.createdAt)}</div>
+                          <div className="text-xs t-muted">{formatDate(r.createdAt)}</div>
                         </div>
                       </div>
                       <div className="flex text-amber-400" dir="ltr">
                         {[1, 2, 3, 4, 5].map((n) => (
-                          <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= r.rating ? "fill-current" : "text-slate-200"}`} />
+                          <StarIcon key={n} className={`w-3.5 h-3.5 ${n <= r.rating ? "fill-current" : "opacity-25"}`} />
                         ))}
                       </div>
                     </div>
-                    {r.comment && <p className="text-sm text-slate-600 leading-7">{r.comment}</p>}
+                    {r.comment && <p className="text-sm t-muted leading-7">{r.comment}</p>}
                     {r.adminReply && (
-                      <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-950">
-                        <strong className="text-indigo-700">پاسخ فروشگاه:</strong> {r.adminReply}
+                      <div className="t-accent-soft border border-[var(--brand)]/20 rounded-xl p-3 text-xs t-ink">
+                        <strong className="t-brand-text">پاسخ فروشگاه:</strong> {r.adminReply}
                       </div>
                     )}
                   </div>
@@ -438,15 +461,15 @@ export default async function ProductPage({
               purchased ? (
                 <ReviewForm productId={product.id} />
               ) : (
-                <div className="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-500 leading-7 sticky top-24 text-center">
+                <div className="t-card p-5 text-sm t-muted leading-7 sticky top-24 text-center">
                   <div className="text-3xl mb-3">📝</div>
                   برای ثبت نظر، ابتدا باید این محصول را خریداری کرده باشید.
                 </div>
               )
             ) : (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-600 sticky top-24 text-center">
+              <div className="t-card p-5 text-sm t-muted sticky top-24 text-center">
                 برای ثبت نظر{" "}
-                <Link href={`/account/login?next=${encodeURIComponent(`/products/${slug}`)}`} className="text-indigo-600 font-bold hover:underline">
+                <Link href={`/account/login?next=${encodeURIComponent(`/products/${slug}`)}`} className="t-brand-text font-bold hover:underline">
                   وارد حساب
                 </Link>{" "}
                 خود شوید.
@@ -459,7 +482,7 @@ export default async function ProductPage({
       {/* Related products */}
       {relatedWithAvg.length > 0 && (
         <div className="mt-10">
-          <h2 className="text-xl font-black text-slate-800 mb-4">محصولات مشابه</h2>
+          <h2 className="text-xl font-black t-ink mb-4">محصولات مشابه</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {relatedWithAvg.map((p) => (
               <ProductCard key={p.id} product={p} />
@@ -468,19 +491,26 @@ export default async function ProductPage({
         </div>
       )}
 
-      {/* Mobile sticky add to cart */}
+      {/* Recently viewed */}
+      <div className="mt-8">
+        <RecentlyViewedRail />
+      </div>
+
+      {/* Mobile sticky add to cart — قرارگیری با فاصله امن بالای منوی شناور موبایل */}
       {product.stock > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-3 lg:hidden z-40 safe-bottom shadow-lg">
-          <div className="flex items-center gap-3 max-w-7xl mx-auto">
-            <div className="shrink-0">
-              <div className="text-base font-black text-indigo-700">{toToman(price)}</div>
+        <div className="fixed bottom-[86px] inset-x-3 t-surface/95 backdrop-blur-md border t-border rounded-2xl p-2.5 lg:hidden z-[42] shadow-[0_10px_30px_-8px_rgba(15,23,42,0.28)]">
+          <div className="flex items-center gap-3">
+            <div className="shrink-0 pr-1">
+              <div className="text-sm font-black t-brand-text leading-tight">{toToman(price)}</div>
               {hasSale && (
-                <div className="text-[11px] text-red-600 font-bold">
+                <div className="text-[10px] text-rose-600 font-bold">
                   {toFa(Math.round(((product.price - price) / product.price) * 100))}٪ تخفیف
                 </div>
               )}
             </div>
-            <AddToCartButton productId={product.id} stock={product.stock} />
+            <div className="flex-1">
+              <AddToCartButton productId={product.id} stock={product.stock} compact />
+            </div>
           </div>
         </div>
       )}
